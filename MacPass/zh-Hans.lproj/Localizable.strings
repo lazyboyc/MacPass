@@ -791,6 +791,14 @@
 "AUTOTYPE_BUILDER_PLUGIN_REQUIRED" = "需要安装提供此占位符的插件";
 "AUTOTYPE_BUILDER_NO_CUSTOM_FIELDS" = "当前条目没有自定义字段";
 "AUTOTYPE_BUILDER_COPY" = "复制";
+"CLOSE_WINDOWS_TO_MENUBAR" = "关闭窗口时保留数据库，并驻留菜单栏";
+"CLOSE_WINDOWS_TO_MENUBAR_HINT" = "点击关闭按钮（×）或按 Command-W 仅隐藏数据库窗口。未锁定时仍可使用全局自动输入，自动锁定设置继续生效；未保存的更改仍待保存。可从菜单栏恢复窗口、锁定或真正关闭数据库。";
+"MENUBAR_SHOW_DATABASES" = "显示数据库窗口";
+"MENUBAR_OPEN_DATABASE" = "打开数据库…";
+"MENUBAR_LOCK_DATABASES" = "锁定所有数据库";
+"MENUBAR_CLOSE_DATABASES" = "关闭所有数据库";
+"MENUBAR_PREFERENCES" = "设置…";
+"MENUBAR_QUIT" = "退出 MacPass";
 "AUTOTYPE_BUILDER_INSERT" = "插入";
 "AUTOTYPE_BUILDER_SEARCH" = "搜索占位符名称或功能说明";
 "AUTOTYPE_BUILDER_NO_RESULTS" = "没有匹配的占位符，请尝试其它关键词。";

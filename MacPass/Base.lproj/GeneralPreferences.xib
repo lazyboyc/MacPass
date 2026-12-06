@@ -9,6 +9,8 @@
         <customObject id="-2" userLabel="File's Owner" customClass="MPGeneralPreferencesController">
             <connections>
                 <outlet property="enableAutosaveCheckButton" destination="lz3-4U-UMI" id="L5y-58-IgH"/>
+                <outlet property="closeWindowsToMenuBarButton" destination="menu-bar-option" id="menu-bar-option-outlet"/>
+                <outlet property="closeWindowsToMenuBarHint" destination="menu-bar-hint" id="menu-bar-hint-outlet"/>
                 <outlet property="faviconDownloadMethodPopup" destination="OfU-6f-oTU" id="OfU-6f-oTU-outlet"/>
                 <outlet property="fileChangeStrategyPopup" destination="wIu-Sh-2a2" id="oJo-dA-lEE"/>
                 <outlet property="reopenLastDatabase" destination="530" id="878"/>
@@ -18,7 +20,7 @@
         <customObject id="-1" userLabel="First Responder" customClass="FirstResponder"/>
         <customObject id="-3" userLabel="Application" customClass="NSObject"/>
         <customView translatesAutoresizingMaskIntoConstraints="NO" id="1">
-            <rect key="frame" x="0.0" y="0.0" width="406" height="300"/>
+            <rect key="frame" x="0.0" y="0.0" width="500" height="400"/>
             <subviews>
                 <box autoresizesSubviews="NO" verticalHuggingPriority="500" borderType="line" title="File Handling" translatesAutoresizingMaskIntoConstraints="NO" id="888">
                     <rect key="frame" x="17" y="146" width="372" height="134"/>
@@ -136,13 +138,34 @@
                         <constraint firstAttribute="bottom" secondItem="MWj-9m-uGk" secondAttribute="bottom" constant="12" id="k80-DD-Y5l"/>
                     </constraints>
                 </box>
+                <button translatesAutoresizingMaskIntoConstraints="NO" id="menu-bar-option">
+                    <rect key="frame" x="20" y="75" width="460" height="18"/>
+                    <buttonCell key="cell" type="check" title="Keep databases open in menu bar when closing windows" bezelStyle="regularSquare" imagePosition="left" inset="2" id="menu-bar-option-cell">
+                        <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
+                        <font key="font" metaFont="system"/>
+                    </buttonCell>
+                </button>
+                <textField translatesAutoresizingMaskIntoConstraints="NO" id="menu-bar-hint">
+                    <rect key="frame" x="40" y="20" width="440" height="48"/>
+                    <textFieldCell key="cell" wraps="YES" title="Databases remain open for global Auto-Type. Automatic locking still applies." id="menu-bar-hint-cell">
+                        <font key="font" metaFont="smallSystem"/>
+                        <color key="textColor" name="secondaryLabelColor" catalog="System" colorSpace="catalog"/>
+                    </textFieldCell>
+                </textField>
             </subviews>
             <constraints>
                 <constraint firstItem="888" firstAttribute="leading" secondItem="1" secondAttribute="leading" constant="20" symbolic="YES" id="891"/>
                 <constraint firstAttribute="trailing" secondItem="888" secondAttribute="trailing" constant="20" symbolic="YES" id="893"/>
                 <constraint firstAttribute="width" relation="greaterThanOrEqual" constant="400" id="918"/>
                 <constraint firstItem="wD1-ag-7V5" firstAttribute="leading" secondItem="1" secondAttribute="leading" constant="20" id="3kp-Uf-fyC"/>
-                <constraint firstItem="wD1-ag-7V5" firstAttribute="bottom" secondItem="1" secondAttribute="bottom" constant="-20" id="EeW-K0-jec"/>
+                <constraint firstItem="menu-bar-option" firstAttribute="top" secondItem="wD1-ag-7V5" secondAttribute="bottom" constant="16" id="menu-bar-option-top"/>
+                <constraint firstItem="menu-bar-option" firstAttribute="leading" secondItem="1" secondAttribute="leading" constant="20" id="menu-bar-option-leading"/>
+                <constraint firstAttribute="trailing" relation="greaterThanOrEqual" secondItem="menu-bar-option" secondAttribute="trailing" constant="20" id="menu-bar-option-trailing"/>
+                <constraint firstItem="menu-bar-hint" firstAttribute="top" secondItem="menu-bar-option" secondAttribute="bottom" constant="6" id="menu-bar-hint-top"/>
+                <constraint firstItem="menu-bar-hint" firstAttribute="leading" secondItem="1" secondAttribute="leading" constant="40" id="menu-bar-hint-leading"/>
+                <constraint firstAttribute="trailing" secondItem="menu-bar-hint" secondAttribute="trailing" constant="20" id="menu-bar-hint-trailing"/>
+                <constraint firstAttribute="bottom" secondItem="menu-bar-hint" secondAttribute="bottom" constant="20" id="menu-bar-hint-bottom"/>
+                <constraint firstItem="menu-bar-hint" firstAttribute="height" relation="greaterThanOrEqual" constant="48" id="menu-bar-hint-height"/>
                 <constraint firstItem="888" firstAttribute="top" secondItem="1" secondAttribute="top" constant="20" symbolic="YES" id="ZMP-Lv-rQh"/>
                 <constraint firstAttribute="trailing" secondItem="wD1-ag-7V5" secondAttribute="trailing" constant="20" id="ccK-FL-7Wx"/>
                 <constraint firstItem="wD1-ag-7V5" firstAttribute="top" secondItem="888" secondAttribute="bottom" constant="8" symbolic="YES" id="kgx-BG-wVT"/>

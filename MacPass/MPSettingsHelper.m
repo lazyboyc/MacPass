@@ -36,6 +36,7 @@ NSString *const kMPSettingsKeyUsePrivateBrowsingWhenOpeningURLs                 
 NSString *const kMPSettingsKeyOpenEmptyDatabaseOnLaunch                         = @"OpenEmptyDatabaseOnLaunch";
 NSString *const kMPSettingsKeyReopenLastDatabaseOnLaunch                        = @"ReopenLastDatabaseOnLaunch";
 NSString *const kMPSettingsKeyQuitOnLastWindowClose                             = @"QuitOnLastWindowClose";
+NSString *const kMPSettingsKeyCloseWindowsToMenuBar                             = @"CloseWindowsToMenuBar";
 NSString *const kMPSettingsKeyFileChangeStrategy                                = @"FileChangeStrategy";
 NSString *const kMPSettingsKeyEnableAutosave                                    = @"EnableAutosave";
 NSString *const kMPSettingsKeyFocusSearchAfterUnlock                            = @"FocusSearchAfterUnlock";
@@ -182,6 +183,7 @@ NSString *const kMPDepricatedSettingsKeyEntryTouchIdDatabaseEncryptedKeyFormat  
       kMPSettingsKeyDisabledPlugins: @[],
       kMPSettingsKeyLoadIncompatiblePlugins: @NO,
       kMPSettingsKeyQuitOnLastWindowClose: @NO,
+      kMPSettingsKeyCloseWindowsToMenuBar: @NO,
       kMPSettingsKeyEnableAutosave: @YES,
       kMPSettingsKeyHideAfterCopyToClipboard: @NO,
       kMPSettingsKeyFaviconDownloadMethod: @(MPFaviconDownloadMethodDirect), // Download directly from host

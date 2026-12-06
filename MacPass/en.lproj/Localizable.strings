@@ -919,6 +919,14 @@
 "AUTOTYPE_BUILDER_PLUGIN_REQUIRED" = "Requires a plugin that provides this placeholder";
 "AUTOTYPE_BUILDER_NO_CUSTOM_FIELDS" = "This entry has no custom fields";
 "AUTOTYPE_BUILDER_COPY" = "Copy";
+"CLOSE_WINDOWS_TO_MENUBAR" = "Keep databases in the menu bar when closing windows";
+"CLOSE_WINDOWS_TO_MENUBAR_HINT" = "The close button (×) and Command-W hide database windows instead of closing databases. Global Auto-Type remains available while unlocked. Automatic locking still applies; unsaved changes remain pending. Use the menu bar to show, lock or close databases.";
+"MENUBAR_SHOW_DATABASES" = "Show Database Windows";
+"MENUBAR_OPEN_DATABASE" = "Open Database…";
+"MENUBAR_LOCK_DATABASES" = "Lock All Databases";
+"MENUBAR_CLOSE_DATABASES" = "Close All Databases";
+"MENUBAR_PREFERENCES" = "Settings…";
+"MENUBAR_QUIT" = "Quit MacPass";
 "AUTOTYPE_BUILDER_INSERT" = "Insert";
 "AUTOTYPE_BUILDER_SEARCH" = "Search placeholders or descriptions";
 "AUTOTYPE_BUILDER_NO_RESULTS" = "No matching placeholders. Try another search.";

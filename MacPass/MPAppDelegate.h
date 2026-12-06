@@ -60,5 +60,6 @@ APPKIT_EXTERN NSString *const MPDidChangeStoredKeyFilesSettings;
 
 - (void)showWelcomeWindow;
 - (void)hideWelcomeWindow;
+- (BOOL)hideDatabaseWindowToMenuBar:(NSWindow *)window;
 
 @end

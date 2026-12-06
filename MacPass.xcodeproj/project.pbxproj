@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A124A6300000000000000008 /* MPMenuBarController.m in Sources */ = {isa = PBXBuildFile; fileRef = A124A6300000000000000009 /* MPMenuBarController.m */; };
         A124A6300000000000000004 /* MPAutotypeAction.m in Sources */ = {isa = PBXBuildFile; fileRef = A124A6300000000000000005 /* MPAutotypeAction.m */; };
         A124A6300000000000000001 /* MPAutotypeSequence.m in Sources */ = {isa = PBXBuildFile; fileRef = A124A6300000000000000002 /* MPAutotypeSequence.m */; };
 		3C0CDECF21CFEDD200B2A10B /* NSTextView+MPTouchBarExtension.m in Sources */ = {isa = PBXBuildFile; fileRef = 3C0CDECE21CFEDD200B2A10B /* NSTextView+MPTouchBarExtension.m */; };
@@ -348,6 +349,8 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		A124A6300000000000000009 /* MPMenuBarController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = MPMenuBarController.m; sourceTree = "<group>"; };
+		A124A630000000000000000A /* MPMenuBarController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = MPMenuBarController.h; sourceTree = "<group>"; };
 		A124A6300000000000000007 /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "zh-Hant.lproj/Localizable.strings"; sourceTree = "<group>"; };
         A124A6300000000000000005 /* MPAutotypeAction.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = MPAutotypeAction.m; sourceTree = "<group>"; };
         A124A6300000000000000006 /* MPAutotypeAction.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = MPAutotypeAction.h; sourceTree = "<group>"; };
@@ -1411,6 +1414,8 @@
 				4CC0D2CD17974A47000B4BDA /* MPCustomFieldTableViewDelegate.m */,
 				4C17D8E317A1C780006C8C1E /* MPDocumentWindowDelegate.h */,
 				4C17D8E417A1C780006C8C1E /* MPDocumentWindowDelegate.m */,
+				A124A6300000000000000009 /* MPMenuBarController.m */,
+				A124A630000000000000000A /* MPMenuBarController.h */,
 				4CE298E91795FC2A00DF7BDB /* MPEntryContextMenuDelegate.h */,
 				4CE298EA1795FC2A00DF7BDB /* MPEntryContextMenuDelegate.m */,
 				4C8B36A917A6ED4B005E1FF1 /* MPOutlineContextMenuDelegate.h */,
@@ -2405,6 +2410,7 @@
 				4CCEDE2E179F213B008402BE /* MPNotifications.m in Sources */,
 				4CE84903271E10AC00EBAB0C /* MPEntryPasswordAttributeViewController.m in Sources */,
 				4C17D8E517A1C780006C8C1E /* MPDocumentWindowDelegate.m in Sources */,
+				A124A6300000000000000008 /* MPMenuBarController.m in Sources */,
 				4C63B8FB17A3154D0091BD72 /* MPContextButton.m in Sources */,
 				4C1E9885185F71A800943563 /* MPContextBarViewController.m in Sources */,
 				4CE4FFA72746955E00789F75 /* MPSecurityDatabaseSettingsViewController.m in Sources */,

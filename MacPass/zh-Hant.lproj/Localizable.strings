@@ -746,6 +746,14 @@
 "AUTOTYPE_BUILDER_PLUGIN_REQUIRED" = "需要安裝提供此佔位符的外掛";
 "AUTOTYPE_BUILDER_NO_CUSTOM_FIELDS" = "目前項目沒有自訂欄位";
 "AUTOTYPE_BUILDER_COPY" = "複製";
+"CLOSE_WINDOWS_TO_MENUBAR" = "關閉視窗時保留資料庫，並常駐選單列";
+"CLOSE_WINDOWS_TO_MENUBAR_HINT" = "點擊關閉按鈕（×）或按 Command-W 僅隱藏資料庫視窗。未鎖定時仍可使用全域自動輸入，自動鎖定設定繼續生效；未儲存的變更仍待儲存。可從選單列還原視窗、鎖定或真正關閉資料庫。";
+"MENUBAR_SHOW_DATABASES" = "顯示資料庫視窗";
+"MENUBAR_OPEN_DATABASE" = "開啟資料庫…";
+"MENUBAR_LOCK_DATABASES" = "鎖定所有資料庫";
+"MENUBAR_CLOSE_DATABASES" = "關閉所有資料庫";
+"MENUBAR_PREFERENCES" = "設定…";
+"MENUBAR_QUIT" = "結束 MacPass";
 "AUTOTYPE_BUILDER_INSERT" = "插入";
 "AUTOTYPE_BUILDER_SEARCH" = "搜尋佔位符名稱或功能說明";
 "AUTOTYPE_BUILDER_NO_RESULTS" = "沒有相符的佔位符，請嘗試其他關鍵字。";

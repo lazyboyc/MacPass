@@ -43,6 +43,7 @@
 #import "MPPlugin.h"
 #import "MPEntryContextMenuDelegate.h"
 #import "MPAutotypeDoctor.h"
+#import "MPMenuBarController.h"
 
 #import "NSApplication+MPAdditions.h"
 #import "NSTextView+MPTouchBarExtension.h"
@@ -74,6 +75,7 @@ typedef NS_OPTIONS(NSInteger, MPAppStartupState) {
 @property (assign, nonatomic) MPAppStartupState startupState;
 
 @property (strong) MPEntryContextMenuDelegate *itemActionMenuDelegate;
+@property (strong) MPMenuBarController *menuBarController;
 
 @end
 
@@ -109,6 +111,7 @@ typedef NS_OPTIONS(NSInteger, MPAppStartupState) {
 }
 
 - (void)dealloc {
+  [self.menuBarController unbind:@"enabled"];
   [self unbind:NSStringFromSelector(@selector(isAllowedToStoreKeyFile))];
   [NSNotificationCenter.defaultCenter removeObserver:self];
 }
@@ -166,6 +169,7 @@ typedef NS_OPTIONS(NSInteger, MPAppStartupState) {
 
 - (BOOL)applicationShouldHandleReopen:(NSApplication *)sender hasVisibleWindows:(BOOL)flag {
   if(!flag) {
+    if([self.menuBarController showDatabaseWindows:self]) return NO;
     BOOL reopen = [NSUserDefaults.standardUserDefaults boolForKey:kMPSettingsKeyReopenLastDatabaseOnLaunch];
     BOOL showWelcomeScreen = YES;
     if(reopen) {
@@ -183,6 +187,7 @@ typedef NS_OPTIONS(NSInteger, MPAppStartupState) {
 }
 
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication *)sender {
+  if(self.menuBarController.enabled && NSDocumentController.sharedDocumentController.documents.count > 0) return NO;
   return [NSUserDefaults.standardUserDefaults boolForKey:kMPSettingsKeyQuitOnLastWindowClose];
 }
 
@@ -209,6 +214,9 @@ typedef NS_OPTIONS(NSInteger, MPAppStartupState) {
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification *)notification {
+  self.menuBarController = [[MPMenuBarController alloc] init];
+  [self.menuBarController bind:@"enabled" toObject:NSUserDefaultsController.sharedUserDefaultsController
+                  withKeyPath:[MPSettingsHelper defaultControllerPathForKey:kMPSettingsKeyCloseWindowsToMenuBar] options:nil];
 #if defined(NO_SPARKLE)
   NSLog(@"Sparkle explicitly disabled!!!");
 #endif
@@ -323,6 +331,11 @@ typedef NS_OPTIONS(NSInteger, MPAppStartupState) {
       }
     }
   }
+}
+
+- (BOOL)hideDatabaseWindowToMenuBar:(NSWindow *)window {
+  if(self.isTerminating) return NO;
+  return [self.menuBarController hideDatabaseWindow:window];
 }
 
 - (void)showWelcomeWindow {

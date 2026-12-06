@@ -238,6 +238,24 @@ NSString *const MPDocumentGroupKey                            = @"MPDocumentGrou
   return YES;
 }
 
+- (void)shouldCloseWindowController:(NSWindowController *)windowController delegate:(id)delegate shouldCloseSelector:(SEL)shouldCloseSelector contextInfo:(void *)contextInfo {
+  if([(MPAppDelegate *)NSApp.delegate hideDatabaseWindowToMenuBar:windowController.window]) {
+    if(delegate && shouldCloseSelector) {
+      NSInvocation *invocation = [NSInvocation invocationWithMethodSignature:[delegate methodSignatureForSelector:shouldCloseSelector]];
+      invocation.target = delegate;
+      invocation.selector = shouldCloseSelector;
+      MPDocument *document = self;
+      BOOL shouldClose = NO;
+      [invocation setArgument:&document atIndex:2];
+      [invocation setArgument:&shouldClose atIndex:3];
+      [invocation setArgument:&contextInfo atIndex:4];
+      [invocation invoke];
+    }
+    return;
+  }
+  [super shouldCloseWindowController:windowController delegate:delegate shouldCloseSelector:shouldCloseSelector contextInfo:contextInfo];
+}
+
 - (void)close {
   [self _cleanupLock];
   self.tree = nil;

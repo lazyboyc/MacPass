@@ -187,6 +187,14 @@ static MPAutotypeDaemon *_sharedInstance;
   }
 }
 
+- (NSArray<MPDocument *> *)_documentsForAutotype {
+  NSMutableArray *documents = [NSApp.orderedDocuments mutableCopy];
+  for(NSDocument *document in NSDocumentController.sharedDocumentController.documents) {
+    if(![documents containsObject:document]) [documents addObject:document];
+  }
+  return documents;
+}
+
 - (void)_runAutotypeWithEnvironment:(MPAutotypeEnvironment *)env {
   if(env.isSelfTargeting) {
     return; // we do not want to target ourselves
@@ -205,7 +213,7 @@ static MPAutotypeDaemon *_sharedInstance;
   }
 
   /* find autotype documents */
-  NSArray *documents = NSApp.orderedDocuments;
+  NSArray *documents = [self _documentsForAutotype];
   /* No open document, inform the user and return without any action */
   if(documents.count == 0) {
     NSUserNotification *notification = [[NSUserNotification alloc] init];

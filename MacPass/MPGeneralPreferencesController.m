@@ -47,6 +47,9 @@
 
   [self.reopenLastDatabase bind:NSValueBinding toObject:defaultsController withKeyPath:[MPSettingsHelper defaultControllerPathForKey:kMPSettingsKeyReopenLastDatabaseOnLaunch] options:nil];
   [self.enableAutosaveCheckButton bind:NSValueBinding toObject:defaultsController withKeyPath:[MPSettingsHelper defaultControllerPathForKey:kMPSettingsKeyEnableAutosave] options:nil];
+  self.closeWindowsToMenuBarButton.title = NSLocalizedString(@"CLOSE_WINDOWS_TO_MENUBAR", @"");
+  self.closeWindowsToMenuBarHint.stringValue = NSLocalizedString(@"CLOSE_WINDOWS_TO_MENUBAR_HINT", @"");
+  [self.closeWindowsToMenuBarButton bind:NSValueBinding toObject:defaultsController withKeyPath:[MPSettingsHelper defaultControllerPathForKey:kMPSettingsKeyCloseWindowsToMenuBar] options:nil];
 
   /* Favicon download method menu */
   NSDictionary *faviconDownloadMethodDict = @{ @(MPFaviconDownloadMethodDirect) : NSLocalizedString(@"FAVICON_DOWNLOAD_METHOD_DIRECT", @"Favicon download method: directly download from the host"),
