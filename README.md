@@ -28,6 +28,8 @@ If you want to contribute by fixing a bug, adding a feature or improving localiz
 
 ## How to Build
 
+For the local Debug workflow with recent Xcode versions, see the [build and debugging guide](tools/README.md).
+
 * Fetch the source of MacPass
 ```bash
 git clone https://github.com/MacPass/MacPass --recursive

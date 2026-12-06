@@ -17,6 +17,8 @@ Assets/MacPass Icons Grayscale V3.ai
 Assets/MacPass Icons Grayscale V4.ai
 MacPass.xcodeproj/xcshareddata/xcbaselines
 Carthage
+/tools/bin/
+/tools/downloads/
 .DS_store
 Docs/Acknowlegements/*.aux
 Docs/Acknowlegements/*.fdb_latexmk

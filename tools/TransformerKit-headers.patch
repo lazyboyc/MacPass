@@ -1,0 +1,23 @@
+--- a/Sources/NSValueTransformerName.h
++++ b/Sources/NSValueTransformerName.h
+@@ -22,3 +22,3 @@
+ 
+-@import Darwin.Availability;
++#import <Availability.h>
+ 
+--- a/Sources/NSValueTransformer+TransformerKit.m
++++ b/Sources/NSValueTransformer+TransformerKit.m
+@@ -24,3 +24,3 @@
+ 
+-@import Darwin.Availability;
++#import <Availability.h>
+ @import ObjectiveC.runtime;
+--- a/Sources/TTTDateTransformers.m
++++ b/Sources/TTTDateTransformers.m
+@@ -26,4 +26,4 @@
+ 
+-@import Darwin.C.time;
+-@import Darwin.C.xlocale;
++#import <time.h>
++#import <xlocale.h>
+ 

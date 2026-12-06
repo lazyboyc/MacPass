@@ -1,0 +1,129 @@
+#!/bin/bash
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+root="$PWD"
+build_dir="$root/build"
+frameworks="$root/Carthage/Build/Mac"
+carthage="$root/tools/bin/carthage"
+app="$build_dir/DerivedData/Build/Products/Debug/MacPass.app"
+
+usage() {
+  printf '%s\n' 'Usage: tools/macpass {prepare|build|test|debug}' \
+    '  prepare  Download the pinned dependencies and build their macOS frameworks.' \
+    '  build    Build the local Debug app.' \
+    '  test     Run the MacPass XCTest suite.' \
+    '  debug    Build the Debug app and open its executable in LLDB.'
+}
+
+case "${1:-}" in
+  prepare|build|test|debug) action="$1"; shift ;;
+  -h|--help) usage; exit 0 ;;
+  *) usage >&2; exit 2 ;;
+esac
+
+sdk="$(/usr/bin/xcrun --sdk macosx --show-sdk-path)"
+minimum_target="$(/usr/bin/plutil -extract SupportedTargets.macosx.MinimumDeploymentTarget raw "$sdk/SDKSettings.json")"
+deployment_target="$(/usr/bin/awk -v minimum="$minimum_target" 'BEGIN {
+  split(minimum, version, ".")
+  print (version[1] > 10 || (version[1] == 10 && version[2] > 13)) ? minimum : "10.13"
+}')"
+mkdir -p "$build_dir/logs"
+
+install_carthage() {
+  local version=0.40.0
+  local checksum=4a581e4331b228f1ef5c034f227a7d92507288fbffef17dcffbfe99c41743914
+  local package="$root/tools/downloads/Carthage-$version.pkg"
+  [ -x "$carthage" ] && [ "$("$carthage" version)" = "$version" ] && return 0
+
+  mkdir -p "$root/tools/bin" "$root/tools/downloads"
+  if [ ! -f "$package" ]; then
+    curl --fail --location --retry 2 --output "$package.part" \
+      "https://github.com/Carthage/Carthage/releases/download/$version/Carthage.pkg"
+    mv "$package.part" "$package"
+  fi
+  printf '%s  %s\n' "$checksum" "$package" | /usr/bin/shasum -a 256 -c
+
+  (
+    staging="$(mktemp -d "$build_dir/carthage-package.XXXXXX")"
+    trap 'rm -rf "$staging"' EXIT
+    /usr/sbin/pkgutil --expand-full "$package" "$staging/package"
+    install -m 755 "$staging/package/CarthageApp.pkg/Payload/usr/local/bin/carthage" "$carthage"
+  )
+}
+
+build_framework() {
+  local name="$1" scheme="$2"
+  local log="$build_dir/logs/$name.log"
+  printf 'Building %s. Log: %s\n' "$name" "$log"
+  if ! /usr/bin/xcodebuild -project "$root/Carthage/Checkouts/$name/$name.xcodeproj" \
+    -scheme "$scheme" -configuration Release -destination 'generic/platform=macOS' \
+    -derivedDataPath "$build_dir/CarthageDerivedData/$name" \
+    "MACOSX_DEPLOYMENT_TARGET=$deployment_target" "CONFIGURATION_BUILD_DIR=$frameworks" \
+    CODE_SIGNING_ALLOWED=NO ENABLE_USER_SCRIPT_SANDBOXING=NO build >"$log" 2>&1; then
+    tail -n 35 "$log" >&2
+    return 1
+  fi
+  [ -f "$frameworks/$name.framework/$name" ]
+}
+
+prepare() {
+  git submodule update --init --recursive
+  install_carthage
+  "$carthage" bootstrap --no-build
+  "$carthage" bootstrap --platform macOS --cache-builds \
+    --log-path "$build_dir/logs/Sparkle.log" Sparkle
+
+  # The pinned TransformerKit uses Darwin submodule names removed by newer SDKs.
+  (
+    cd "$root/Carthage/Checkouts/TransformerKit"
+    patch_file="$root/tools/TransformerKit-headers.patch"
+    if ! /usr/bin/patch -f -F 0 -R --dry-run -p1 <"$patch_file" >/dev/null 2>&1; then
+      /usr/bin/patch -f -F 0 --dry-run -p1 <"$patch_file" >/dev/null
+      /usr/bin/patch -f -F 0 -p1 <"$patch_file"
+    fi
+  )
+
+  # KeePassKit references KissXML using a Carthage path relative to its checkout.
+  local keepass_carthage="$root/Carthage/Checkouts/KeePassKit/Carthage"
+  mkdir -p "$frameworks" "$keepass_carthage"
+  if [ ! -e "$keepass_carthage/Build" ] && [ ! -L "$keepass_carthage/Build" ]; then
+    ln -s ../../../Build "$keepass_carthage/Build"
+  fi
+  build_framework HNHUi HNHUi
+  build_framework KissXML 'KissXML (macOS)'
+  build_framework TransformerKit 'TransformerKit macOS'
+  build_framework KeePassKit 'KeePassKit macOS'
+}
+
+build_app() {
+  local build_action="$1"
+  shift
+  local log="$build_dir/logs/$build_action.log"
+  for dependency in HNHUi KeePassKit KissXML Sparkle TransformerKit; do
+    if [ ! -f "$frameworks/$dependency.framework/$dependency" ]; then
+      printf 'Missing %s. Run tools/macpass prepare first.\n' "$dependency" >&2
+      return 1
+    fi
+  done
+
+  printf 'Running Xcode %s. Log: %s\n' "$build_action" "$log"
+  if ! /usr/bin/xcodebuild -project "$root/MacPass.xcodeproj" -scheme MacPass \
+    -configuration Debug -destination 'platform=macOS' -derivedDataPath "$build_dir/DerivedData" \
+    -xcconfig "$root/tools/LocalDebug.xcconfig" "MACOSX_DEPLOYMENT_TARGET=$deployment_target" \
+    "$@" "$build_action" >"$log" 2>&1; then
+    tail -n 55 "$log" >&2
+    return 1
+  fi
+  tail -n 12 "$log"
+}
+
+case "$action" in
+  prepare) prepare ;;
+  build|test) build_app "$action" "$@" ;;
+  debug)
+    build_app build
+    export LLVM_PROFILE_FILE="$build_dir/MacPass-%p.profraw"
+    exec /usr/bin/xcrun lldb -- "$app/Contents/MacOS/MacPass" "$@"
+    ;;
+esac
