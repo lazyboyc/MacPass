@@ -23,6 +23,9 @@
 #import "MPAutotypeDaemon.h"
 #import "MPAutotypeCandidateSelectionViewController.h"
 #import "MPAutotypeCommand.h"
+#import "MPAutotypeAction.h"
+#import "MPAutotypeParser.h"
+#import "MPKeyTyper.h"
 #import "MPAutotypeContext.h"
 #import "MPAutotypeDelay.h"
 #import "MPAutotypeDoctor.h"
@@ -337,7 +340,18 @@ static MPAutotypeDaemon *_sharedInstance;
   }
 
   useconds_t globalDelay = 0;
-  for(MPAutotypeCommand *command in [MPAutotypeCommand commandsForContext:context]) {
+  __block BOOL targetLostFocus = NO;
+  __block pid_t targetPID = environment.pid;
+  MPAutotypeParser *parser = [[MPAutotypeParser alloc] initWithContext:context];
+  NSArray *commands = parser.commands;
+  if(parser.error) {
+    NSAlert *alert = [[NSAlert alloc] init];
+    alert.messageText = NSLocalizedString(@"AUTOTYPE_INVALID_SEQUENCE", @"");
+    alert.informativeText = parser.error;
+    [alert runModal];
+    return;
+  }
+  for(MPAutotypeCommand *command in commands) {
     /*
      FIXME: Introduce a global state for execution to allow command to set state
      value e.g. [command executeWithContext:(MPCommandExectionContext *)context]
@@ -353,16 +367,34 @@ static MPAutotypeDaemon *_sharedInstance;
     /* dispatch commands to main thread since most of them translate key events
      * which is disallowed on background thread */
     dispatch_async(dispatch_get_main_queue(), ^{
+      if(targetLostFocus) {
+        return;
+      }
       if(globalDelay > 0) {
         usleep(globalDelay * NSEC_PER_USEC);
       }
+      if(NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier != targetPID) {
+        targetLostFocus = YES;
+        [MPKeyTyper releaseHeldKeys];
+        return;
+      }
       [command execute];
+      if([command isKindOfClass:MPAutotypeAction.class] && [(MPAutotypeAction *)command windowTitle]) {
+        MPAutotypeAction *action = (MPAutotypeAction *)command;
+        if(action.succeeded) targetPID = action.activatedPID;
+        else {
+          targetLostFocus = YES;
+          [MPKeyTyper releaseHeldKeys];
+          return;
+        }
+      }
       /* re-hide after every command since this might have put us back up front */
       if(environment.hidden) {
         [NSApplication.sharedApplication hide:nil];
       }
     });
   }
+  dispatch_async(dispatch_get_main_queue(), ^{ [MPKeyTyper releaseHeldKeys]; });
 }
 
 #pragma mark -

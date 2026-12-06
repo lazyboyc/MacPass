@@ -12,11 +12,39 @@
 
 @implementation MPKeyTyper
 
++ (NSMutableSet<NSNumber *> *)_heldKeys {
+  static NSMutableSet *keys;
+  static dispatch_once_t onceToken;
+  dispatch_once(&onceToken, ^{ keys = [[NSMutableSet alloc] init]; });
+  return keys;
+}
+
++ (void)sendKey:(MPModifiedKey)key down:(BOOL)down {
+  CGEventSourceRef source = CGEventSourceCreate(kCGEventSourceStatePrivate);
+  if(!source) return;
+  CGEventRef event = CGEventCreateKeyboardEvent(source, key.keyCode, down);
+  if(event) {
+    CGEventSetFlags(event, key.modifier);
+    CGEventPost(kCGHIDEventTap, event);
+    if(down) [[self _heldKeys] addObject:@(key.keyCode)];
+    else [[self _heldKeys] removeObject:@(key.keyCode)];
+    CFRelease(event);
+  }
+  CFRelease(source);
+}
+
++ (void)releaseHeldKeys {
+  for(NSNumber *code in [[self _heldKeys] copy]) {
+    [self sendKey:MPMakeModifiedKey(0, code.unsignedShortValue) down:NO];
+  }
+}
+
 + (void)sendKey:(MPModifiedKey)key {
   [self _sendKey:key text:nil];
 }
 
 + (void)sendText:(NSString *)text {
+  if(text.length == 0) return;
   [self _sendKey:MPMakeModifiedKey(0, 0) text:text];
 }
 
@@ -24,7 +52,7 @@
   if(key.modifier) {
     NSAssert(text.length == 0, @"Unable to send keyboard events with modifers and text.");
   }
-  if(key.keyCode == 0 && key.modifier == 0 && text.length == 0) {
+  if(key.keyCode == kMPUnknownKeyCode && text.length == 0) {
     return;
   }
   CGEventSourceRef eventSource = CGEventSourceCreate(kCGEventSourceStatePrivate);

@@ -46,7 +46,7 @@
 }
 
 - (NSArray *)autotypContextsForWindowTitle:(NSString *)windowTitle preferredEntry:(KPKEntry *)entry {
-  if(!windowTitle) {
+  if(windowTitle.length == 0 && !entry) {
     return nil;
   }
   BOOL usePreferredEntry = (nil != entry);

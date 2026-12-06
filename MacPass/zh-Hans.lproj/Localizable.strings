@@ -774,3 +774,4 @@
 
 /* Tooltip displayed when Touch ID is disabled */
 "TOOLTIP_TOUCHID_DISABLED" = "Touch ID 解锁已禁用。";
+"AUTOTYPE_INVALID_SEQUENCE" = "无法处理此自动输入序列";

@@ -46,6 +46,9 @@
  *  If you need to evaluat the command without interaction, you should call kpk_finalValueForEntry:options: directly on the normalizedCommand.
  */
 @property (nonatomic, readonly, copy) NSString *evaluatedCommand;
+@property (nonatomic, readonly, copy) NSString *encodedEvaluatedCommand;
+@property (nonatomic, readonly, copy) NSString *encodedPreviewCommand;
+@property (nonatomic, readonly, copy) NSString *evaluationError;
 /**
  @return command with placeholders and references resolved but masked password placeholder.
  

@@ -902,3 +902,4 @@
 
 /* Tooltip displayed when Touch ID is disabled */
 "TOOLTIP_TOUCHID_DISABLED" = "Touch ID unlock is disabled.";
+"AUTOTYPE_INVALID_SEQUENCE" = "Auto-Type could not process this sequence";

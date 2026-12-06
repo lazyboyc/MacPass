@@ -31,7 +31,8 @@
     return @[];
   }
   MPAutotypeParser *parser = [[MPAutotypeParser alloc] initWithContext:context];
-  return parser.commands;
+  NSArray *commands = parser.commands;
+  return parser.error ? @[] : commands;
 }
 
 - (void)execute {

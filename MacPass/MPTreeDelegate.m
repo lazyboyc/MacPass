@@ -57,26 +57,29 @@
 }
 
 - (NSString *)tree:(KPKTree *)tree resolvePlaceholder:(NSString *)placeholder forEntry:(KPKEntry *)entry {
+  if([placeholder isEqualToString:@"{DB_NAME}"]) {
+    return self.document.fileURL.lastPathComponent ?: @"";
+  }
   if([placeholder isEqualToString:kKPKPlaceholderDatabasePath]) {
-    return self.document.fileURL.path;
+    return self.document.fileURL.path ?: @"";
   }
   if([placeholder isEqualToString:kKPKPlaceholderDatabaseFolder]) {
-    return self.document.fileURL.path;
+    return self.document.fileURL.URLByDeletingLastPathComponent.path ?: @"";
   }
   if([placeholder isEqualToString:kKPKPlaceholderDatabaseBasename]) {
-    return @"";
+    return self.document.fileURL.lastPathComponent.stringByDeletingPathExtension ?: @"";
   }
   if([placeholder isEqualToString:kKPKPlaceholderDatabaseFileExtension]) {
-    return self.document.fileURL.pathExtension;
+    return self.document.fileURL.pathExtension ?: @"";
   }
   if([placeholder isEqualToString:kKPKPlaceholderSelectedGroup]) {
-    return self.document.selectedGroups.firstObject.title;
+    return self.document.selectedGroups.firstObject.title ?: @"";
   }
   if([placeholder isEqualToString:kKPKPlaceholderSelectedGroupPath]) {
-    return self.document.selectedGroups.firstObject.breadcrumb;
+    return self.document.selectedGroups.firstObject.breadcrumb ?: @"";
   }
   if([placeholder isEqualToString:kKPKPlaceholderSelectedGroupNotes]) {
-    return self.document.selectedGroups.firstObject.notes;
+    return self.document.selectedGroups.firstObject.notes ?: @"";
   }
   return @"";
 }
@@ -120,6 +123,6 @@
   [panel center];
   NSModalResponse response = [NSApp runModalForWindow:panel];
   [panel orderOut:nil];
-  return (response == NSModalResponseOK) ? pickCharViewController.pickedValue : @"";
+  return (response == NSModalResponseOK) ? [parser processPickedString:pickCharViewController.pickedValue] : @"";
 }
 @end

@@ -29,6 +29,8 @@
 
 @property (readonly, assign) MPModifiedKey key;
 @property (readonly, copy) NSString *character;
+@property (assign) BOOL keyDownOnly;
+@property (assign) BOOL keyUpOnly;
 
 
 /**

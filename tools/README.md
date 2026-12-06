@@ -17,6 +17,8 @@ Debug 应用位于 `build/DerivedData/Build/Products/Debug/MacPass.app`，构建
 
 ## 调试全局自动键入
 
+自动输入变量、按键、命令及 macOS 差异详见 [KeePass 自动输入兼容性](AUTOTYPE.md)。
+
 运行 `./tools/macpass debug` 进入 LLDB 后，可以给快捷键回调和匹配逻辑设置断点。
 
 ```text

@@ -17,6 +17,10 @@
 #import "MPAutotypeDaemon.h"
 #import "MPAutotypeEnvironment.h"
 #import "MPAutotypePaste.h"
+#import "MPAutotypeAction.h"
+#import "MPAutotypeParser.h"
+#import "MPAutotypeSequence.h"
+#import "MPAutotypeDelay.h"
 #import "MPAutotypeKeyPress.h"
 #import "MPConstants.h"
 #import "MPDocument.h"
@@ -43,6 +47,21 @@
 - (NSString *)windowTitle {
   return @"Unmatched Login Window";
 }
+@end
+
+@interface MPTestAutotypeOTPEntry : KPKEntry
+@property (assign) NSUInteger counterUpdates;
+@end
+
+@implementation MPTestAutotypeOTPEntry
+- (NSString *)generateHmacOTPUpdateCounter:(BOOL)update {
+  if(update) self.counterUpdates++;
+  return @"123456";
+}
+@end
+
+@interface MPAutotypeSequence (MPTestAutotype)
+@property (strong) NSPasteboard *pasteboard;
 @end
 
 @interface MPTestAutotype : XCTestCase
@@ -149,6 +168,230 @@
   keyPress = commands[4];
   XCTAssertEqual(keyPress.key.keyCode, kVK_Return);
   XCTAssertEqual(keyPress.key.modifier, kCGEventFlagMaskShift);
+}
+
+- (void)testKeePassSpecialKeyCoverage {
+  NSDictionary *keys = @{@"INSERT": @(kVK_Help), @"INS": @(kVK_Help), @"APPS": @(kVK_ContextualMenu),
+                         @"NUMLOCK": @(kVK_ANSI_KeypadClear), @"PRTSC": @(kVK_F13), @"SCROLLLOCK": @(kVK_F14),
+                         @"BREAK": @(kVK_F15), @"RWIN": @(kVK_RightCommand), @"ADD": @(kVK_ANSI_KeypadPlus),
+                         @"SUBTRACT": @(kVK_ANSI_KeypadMinus), @"MULTIPLY": @(kVK_ANSI_KeypadMultiply), @"DIVIDE": @(kVK_ANSI_KeypadDivide)};
+  for(NSString *key in keys) {
+    NSString *sequence = [NSString stringWithFormat:@"{%@}", key.lowercaseString];
+    MPAutotypeContext *context = [[MPAutotypeContext alloc] initWithEntry:self.entry andSequence:sequence];
+    NSArray *commands = [MPAutotypeCommand commandsForContext:context];
+    XCTAssertEqual(commands.count, 1, @"%@", key);
+    XCTAssertEqual([(MPAutotypeKeyPress *)commands.firstObject key].keyCode, [keys[key] unsignedShortValue], @"%@", key);
+  }
+}
+
+- (void)testRepetitionAndLiteralEscapes {
+  MPAutotypeContext *context = [[MPAutotypeContext alloc] initWithEntry:self.entry andSequence:@"{TAB 3}{+}{%}{^}{~}{(}{)}{[}{]}{{}{}}{AT}{x 2}"];
+  NSArray<MPAutotypeKeyPress *> *commands = [MPAutotypeCommand commandsForContext:context];
+  XCTAssertEqual(commands.count, 16);
+  NSMutableString *text = [[NSMutableString alloc] init];
+  for(NSUInteger index = 3; index < commands.count; index++) [text appendString:commands[index].character ?: @""];
+  XCTAssertEqualObjects(text, @"+%^~()[]{}@xx");
+  XCTAssertNil([MPAutotypeSequence normalize:@"{TAB 10001}"]);
+  XCTAssertNil([MPAutotypeSequence normalize:@"{TAB"]);
+}
+
+- (void)testFieldValuesCannotInjectCommands {
+  self.entry.password = @"{TAB}+^%~{}";
+  MPAutotypeContext *context = [[MPAutotypeContext alloc] initWithEntry:self.entry andSequence:@"{PASSWORD}{ENTER}"];
+  NSArray<MPAutotypeKeyPress *> *commands = [MPAutotypeCommand commandsForContext:context];
+  XCTAssertEqual(commands.count, self.entry.password.length + 1);
+  NSMutableString *text = [[NSMutableString alloc] init];
+  for(NSUInteger index = 0; index + 1 < commands.count; index++) {
+    XCTAssertNotNil(commands[index].character);
+    [text appendString:commands[index].character ?: @""];
+  }
+  XCTAssertEqualObjects(text, self.entry.password);
+  XCTAssertEqual(commands.lastObject.key.keyCode, kVK_Return);
+}
+
+- (void)testVirtualKeyFlagsAndHold {
+  MPAutotypeContext *context = [[MPAutotypeContext alloc] initWithEntry:self.entry andSequence:@"{VKEY 13}{VKEY 13 E}{VKEY 91 D}e{VKEY 91 U}"];
+  NSArray<MPAutotypeKeyPress *> *commands = [MPAutotypeCommand commandsForContext:context];
+  XCTAssertEqual(commands.count, 5);
+  XCTAssertEqual(commands[0].key.keyCode, kVK_Return);
+  XCTAssertEqual(commands[1].key.keyCode, kVK_ANSI_KeypadEnter);
+  XCTAssertTrue(commands[2].keyDownOnly);
+  XCTAssertEqual(commands[3].key.modifier, kCGEventFlagMaskCommand);
+  XCTAssertTrue(commands[4].keyUpOnly);
+  XCTAssertEqual(commands[4].key.modifier, 0);
+  context = [[MPAutotypeContext alloc] initWithEntry:self.entry andSequence:@"{VKEY 91 D}{VKEY 92 D}{VKEY 91 U}e{VKEY 92 U}"];
+  commands = [MPAutotypeCommand commandsForContext:context];
+  XCTAssertEqual(commands.count, 5);
+  XCTAssertEqual(commands[3].key.modifier, kCGEventFlagMaskCommand);
+  for(NSString *invalid in @[@"{VKEY 13 EN}", @"{VKEY 13 DU}", @"{VKEY 256}", @"{VKEY 13 Z}"]) {
+    context = [[MPAutotypeContext alloc] initWithEntry:self.entry andSequence:invalid];
+    MPAutotypeParser *parser = [[MPAutotypeParser alloc] initWithContext:context];
+    XCTAssertEqual(parser.commands.count, 0);
+    XCTAssertNotNil(parser.error);
+  }
+}
+
+- (void)testActionParametersAreNotRepeated {
+  MPAutotypeContext *context = [[MPAutotypeContext alloc] initWithEntry:self.entry andSequence:@"{APPACTIVATE Login Window 123}{BEEP 800 200}{DELAY=50}{DELAY=0}"];
+  NSArray *commands = [MPAutotypeCommand commandsForContext:context];
+  XCTAssertEqual(commands.count, 4);
+  XCTAssertEqualObjects([(MPAutotypeAction *)commands[0] windowTitle], @"Login Window 123");
+  XCTAssertEqual([(MPAutotypeAction *)commands[1] frequency], 800);
+  XCTAssertEqual([(MPAutotypeAction *)commands[1] duration], 200);
+  XCTAssertTrue([(MPAutotypeDelay *)commands[2] isGlobal]);
+  XCTAssertEqual([(MPAutotypeDelay *)commands[3] delay], 0);
+  self.entry.title = @"Login {test} 123";
+  context = [[MPAutotypeContext alloc] initWithEntry:self.entry andSequence:@"{APPACTIVATE {TITLE}}"];
+  commands = [MPAutotypeCommand commandsForContext:context];
+  XCTAssertEqual(commands.count, 1);
+  XCTAssertEqualObjects([(MPAutotypeAction *)commands[0] windowTitle], self.entry.title);
+}
+
+- (void)testNestedTextTransformations {
+  self.entry.username = @"Bob@example.com";
+  NSDictionary *cases = @{@"{T-CONV:/{USERNAME}/Upper/}": @"BOB@EXAMPLE.COM",
+                          @"{T-CONV:!{T-CONV:/{USERNAME}/U/}!Lower!}": @"bob@example.com",
+                          @"{T-REPLACE-RX:!{USERNAME}!.*@(.*)!https://$1!}": @"https://example.com",
+                          @"{T-CONV:/你好/Base64/}": [[@"你好" dataUsingEncoding:NSUTF8StringEncoding] base64EncodedStringWithOptions:0],
+                          @"{T-CONV:/é/Hex/}": @"C3A9",
+                          @"{T-CONV:/a b@/Uri/}": @"a%20b%40",
+                          @"{T-CONV:/a%20b/Uri-Dec/}": @"a b",
+                          @"before{C:{PASSWORD}}after": @"beforeafter"};
+  for(NSString *sequence in cases) {
+    MPAutotypeContext *context = [[MPAutotypeContext alloc] initWithEntry:self.entry andSequence:sequence];
+    XCTAssertTrue(context.valid, @"%@", sequence);
+    XCTAssertEqualObjects(context.evaluatedCommand, cases[sequence], @"%@", sequence);
+  }
+  self.entry.username = @"+";
+  MPAutotypeContext *raw = [[MPAutotypeContext alloc] initWithEntry:self.entry andSequence:@"{T-CONV:/{USERNAME}/Raw/}a"];
+  NSArray<MPAutotypeKeyPress *> *commands = [MPAutotypeCommand commandsForContext:raw];
+  XCTAssertEqual(commands.count, 1);
+  XCTAssertEqual(commands.firstObject.key.modifier, kCGEventFlagMaskShift);
+}
+
+- (void)testURLComponentsAndUUID {
+  self.entry.url = @"https://user:pw@example.com:80/path?q=e&s=t";
+  MPAutotypeContext *context = [[MPAutotypeContext alloc] initWithEntry:self.entry andSequence:@"{URL:SCM}|{URL:RMVSCM}|{URL:HOST}|{URL:PORT}|{URL:PATH}|{URL:QUERY}|{URL:USERINFO}|{BASE:HOST}"];
+  XCTAssertEqualObjects(context.evaluatedCommand, @"https|user:pw@example.com:80/path?q=e&s=t|example.com|80|/path|?q=e&s=t|user:pw|example.com");
+  context = [[MPAutotypeContext alloc] initWithEntry:self.entry andSequence:@"{UUID}"];
+  XCTAssertEqual(context.evaluatedCommand.length, 32);
+  self.entry.url = @"";
+  context = [[MPAutotypeContext alloc] initWithEntry:self.entry andSequence:@"{URL:HOST}{URL:QUERY}"];
+  XCTAssertEqualObjects(context.evaluatedCommand, @"");
+}
+
+- (void)testDateAndEnvironmentPlaceholders {
+  MPAutotypeContext *context = [[MPAutotypeContext alloc] initWithEntry:self.entry andSequence:@"{DT_SIMPLE}|{DT_UTC_SIMPLE}|{DT_YEAR}|{DT_MONTH}|{DT_DAY}|{DT_HOUR}|{DT_MINUTE}|{DT_SECOND}"];
+  NSArray *parts = [context.evaluatedCommand componentsSeparatedByString:@"|"];
+  XCTAssertEqual(parts.count, 8);
+  XCTAssertEqual([parts[0] length], 14);
+  XCTAssertEqual([parts[1] length], 14);
+  XCTAssertEqual([parts[2] length], 4);
+  for(NSUInteger index = 3; index < parts.count; index++) XCTAssertEqual([parts[index] length], 2);
+  context = [[MPAutotypeContext alloc] initWithEntry:self.entry andSequence:@"%HOME%|{ENV_DIRSEP}|{APPDIR}"];
+  XCTAssertTrue([context.evaluatedCommand hasPrefix:[NSProcessInfo.processInfo.environment[@"HOME"] stringByAppendingString:@"|/|"]]);
+}
+
+- (void)testPasswordGenerationIsCachedAndPreviewIsReadOnly {
+  NSString *oldPassword = self.entry.password;
+  MPAutotypeContext *context = [[MPAutotypeContext alloc] initWithEntry:self.entry andSequence:@"{PASSWORD}|{NEWPASSWORD}|{NEWPASSWORD}"];
+  XCTAssertEqualObjects(context.maskedEvaluatedCommand, @"•••|•••|•••");
+  XCTAssertEqualObjects(self.entry.password, oldPassword);
+  NSString *evaluated = context.evaluatedCommand;
+  NSString *expected = [NSString stringWithFormat:@"%@|%@|%@", oldPassword, self.entry.password, self.entry.password];
+  XCTAssertEqualObjects(evaluated, expected);
+  XCTAssertNotEqualObjects(self.entry.password, oldPassword);
+  NSString *generated = self.entry.password;
+  [MPAutotypeCommand commandsForContext:context];
+  XCTAssertEqualObjects(self.entry.password, generated);
+}
+
+- (void)testUnsupportedWindowsPlaceholdersStopSequence {
+  for(NSString *sequence in @[@"{PASSWORD_ENC}", @"{CMD:/Notepad.exe/V=RunAs/}"]) {
+    MPAutotypeContext *context = [[MPAutotypeContext alloc] initWithEntry:self.entry andSequence:sequence];
+    XCTAssertEqual([MPAutotypeCommand commandsForContext:context].count, 0);
+    XCTAssertNotNil(context.evaluationError);
+  }
+}
+
+- (void)testPatternPasswords {
+  for(NSString *sequence in @[@"{NEWPASSWORD:/#/H\\2\\-HH\\-HH\\-HH\\-HH\\-HH/}",
+                              @"{NEWPASSWORD:/#/uldA{17}/R=1/}", @"{NEWPASSWORD:/#/[d\\m\\@^\\3]{5}/}"]) {
+    MPAutotypeContext *context = [[MPAutotypeContext alloc] initWithEntry:self.entry andSequence:sequence];
+    NSString *password = context.evaluatedCommand;
+    XCTAssertNil(context.evaluationError);
+    if([sequence containsString:@"H\\2"]) {
+      XCTAssertEqual(password.length, 17);
+      XCTAssertEqualObjects([password substringWithRange:NSMakeRange(1, 2)], @"2-");
+    }
+    else if([sequence containsString:@"uld"]) {
+      XCTAssertEqual(password.length, 20);
+      XCTAssertNotEqual([password rangeOfCharacterFromSet:NSCharacterSet.uppercaseLetterCharacterSet].location, NSNotFound);
+      XCTAssertNotEqual([password rangeOfCharacterFromSet:NSCharacterSet.lowercaseLetterCharacterSet].location, NSNotFound);
+      XCTAssertNotEqual([password rangeOfCharacterFromSet:NSCharacterSet.decimalDigitCharacterSet].location, NSNotFound);
+    }
+    else {
+      XCTAssertEqual(password.length, 5);
+      XCTAssertEqual([password rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"012456789m@"].invertedSet].location, NSNotFound);
+    }
+  }
+}
+
+- (void)testOTPIsConsumedOnlyOnceAndOnlyWhenUsed {
+  MPTestAutotypeOTPEntry *entry = [[MPTestAutotypeOTPEntry alloc] init];
+  MPAutotypeContext *context = [[MPAutotypeContext alloc] initWithEntry:entry andSequence:@"{TITLE}{TAB}"];
+  [MPAutotypeCommand commandsForContext:context];
+  XCTAssertEqual(entry.counterUpdates, 0);
+  context = [[MPAutotypeContext alloc] initWithEntry:entry andSequence:@"{HMACOTP}|{hmacotp}"];
+  XCTAssertEqualObjects(context.maskedEvaluatedCommand, @"•••|•••");
+  XCTAssertEqual(entry.counterUpdates, 0);
+  XCTAssertEqualObjects(context.evaluatedCommand, @"123456|123456");
+  [MPAutotypeCommand commandsForContext:context];
+  XCTAssertEqual(entry.counterUpdates, 1);
+}
+
+- (void)testInvalidCommandsAreRejectedBeforeChangingEntry {
+  NSString *password = self.entry.password;
+  MPAutotypeContext *context = [[MPAutotypeContext alloc] initWithEntry:self.entry andSequence:@"{NEWPASSWORD}{VKEY 13 DU}"];
+  MPAutotypeParser *parser = [[MPAutotypeParser alloc] initWithContext:context];
+  XCTAssertEqual(parser.commands.count, 0);
+  XCTAssertNotNil(parser.error);
+  XCTAssertEqualObjects(self.entry.password, password);
+}
+
+- (void)testClipboardPlaceholdersAndPreview {
+  NSPasteboard *pasteboard = [NSPasteboard pasteboardWithUniqueName];
+  [self addTeardownBlock:^{ [pasteboard releaseGlobally]; }];
+  [pasteboard setString:@"Original" forType:NSPasteboardTypeString];
+  MPAutotypeSequence *preview = [[MPAutotypeSequence alloc] initWithEntry:self.entry preview:YES];
+  preview.pasteboard = pasteboard;
+  NSInteger changeCount = pasteboard.changeCount;
+  [preview evaluate:@"{CLIPBOARD-SET:/{PASSWORD}/}{CLIPBOARD}" encode:NO];
+  XCTAssertEqual(pasteboard.changeCount, changeCount);
+  MPAutotypeSequence *evaluator = [[MPAutotypeSequence alloc] initWithEntry:self.entry preview:NO];
+  evaluator.pasteboard = pasteboard;
+  XCTAssertEqualObjects([evaluator evaluate:@"{CLIPBOARD-SET:/{USERNAME}/}{CLIPBOARD}" encode:NO], self.entry.username);
+  XCTAssertEqualObjects([pasteboard stringForType:NSPasteboardTypeString], self.entry.username);
+  evaluator = [[MPAutotypeSequence alloc] initWithEntry:self.entry preview:NO];
+  evaluator.pasteboard = pasteboard;
+  [evaluator evaluate:@"{CLIPBOARD-SET:prefix{USERNAME}suffix}" encode:NO];
+  XCTAssertEqualObjects([pasteboard stringForType:NSPasteboardTypeString], @"prefixUser Namesuffix");
+}
+
+- (void)testCommandOutputAndReadOnlyPreview {
+  MPAutotypeContext *context = [[MPAutotypeContext alloc] initWithEntry:self.entry andSequence:@"{CMD:!printf 'command-output\\n'!M=C!}"];
+  XCTAssertEqualObjects(context.maskedEvaluatedCommand, @"");
+  XCTAssertEqualObjects(context.evaluatedCommand, @"command-output");
+  XCTAssertNil(context.evaluationError);
+}
+
+- (void)testDatabaseFilePlaceholders {
+  MPDocument *document = [[MPDocument alloc] initWithType:MPKdbxDocumentUTI error:NULL];
+  document.fileURL = [NSURL fileURLWithPath:@"/tmp/example.vault.kdbx"];
+  KPKEntry *entry = [document.tree createEntry:document.root];
+  [entry addToGroup:document.root];
+  MPAutotypeContext *context = [[MPAutotypeContext alloc] initWithEntry:entry andSequence:@"{DB_PATH}|{DB_DIR}|{DB_NAME}|{DB_BASENAME}|{DB_EXT}"];
+  XCTAssertEqualObjects(context.evaluatedCommand, @"/tmp/example.vault.kdbx|/tmp|example.vault.kdbx|example.vault|kdbx");
 }
 
 - (void)testCaseSensitiveCustomAttributeLookup {

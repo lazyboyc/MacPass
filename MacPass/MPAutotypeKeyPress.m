@@ -77,7 +77,12 @@
     [MPKeyTyper sendText:self.character];
   }
   else {
-    [MPKeyTyper sendKey:self.key];
+    if(self.keyDownOnly || self.keyUpOnly) {
+      [MPKeyTyper sendKey:self.key down:self.keyDownOnly];
+    }
+    else {
+      [MPKeyTyper sendKey:self.key];
+    }
   }
 }
 

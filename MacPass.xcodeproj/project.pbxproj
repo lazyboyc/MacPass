@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+        A124A6300000000000000004 /* MPAutotypeAction.m in Sources */ = {isa = PBXBuildFile; fileRef = A124A6300000000000000005 /* MPAutotypeAction.m */; };
+        A124A6300000000000000001 /* MPAutotypeSequence.m in Sources */ = {isa = PBXBuildFile; fileRef = A124A6300000000000000002 /* MPAutotypeSequence.m */; };
 		3C0CDECF21CFEDD200B2A10B /* NSTextView+MPTouchBarExtension.m in Sources */ = {isa = PBXBuildFile; fileRef = 3C0CDECE21CFEDD200B2A10B /* NSTextView+MPTouchBarExtension.m */; };
 		3C0CDED821D28BF700B2A10B /* MPTouchBarButtonCreator.m in Sources */ = {isa = PBXBuildFile; fileRef = 3C0CDED721D28BF700B2A10B /* MPTouchBarButtonCreator.m */; };
 		4C00E33817D8FA3500F37192 /* DDHotKeyCenter.m in Sources */ = {isa = PBXBuildFile; fileRef = 4C00E33717D8FA3500F37192 /* DDHotKeyCenter.m */; };
@@ -346,6 +348,11 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		A124A6300000000000000007 /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "zh-Hant.lproj/Localizable.strings"; sourceTree = "<group>"; };
+        A124A6300000000000000005 /* MPAutotypeAction.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = MPAutotypeAction.m; sourceTree = "<group>"; };
+        A124A6300000000000000006 /* MPAutotypeAction.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = MPAutotypeAction.h; sourceTree = "<group>"; };
+        A124A6300000000000000002 /* MPAutotypeSequence.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = MPAutotypeSequence.m; sourceTree = "<group>"; };
+        A124A6300000000000000003 /* MPAutotypeSequence.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = MPAutotypeSequence.h; sourceTree = "<group>"; };
 		3C0CDECD21CFED9000B2A10B /* NSTextView+MPTouchBarExtension.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "NSTextView+MPTouchBarExtension.h"; sourceTree = "<group>"; };
 		3C0CDECE21CFEDD200B2A10B /* NSTextView+MPTouchBarExtension.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = "NSTextView+MPTouchBarExtension.m"; sourceTree = "<group>"; };
 		3C0CDED721D28BF700B2A10B /* MPTouchBarButtonCreator.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = MPTouchBarButtonCreator.m; sourceTree = "<group>"; };
@@ -1633,6 +1640,10 @@
 				4C8F0C701FCEF91400BE157F /* MPPickcharsParser.m */,
 				4C5EF814218CA03F0003C00E /* MPAutotypeParser.h */,
 				4C5EF815218CA03F0003C00E /* MPAutotypeParser.m */,
+				A124A6300000000000000002 /* MPAutotypeSequence.m */,
+				A124A6300000000000000003 /* MPAutotypeSequence.h */,
+				A124A6300000000000000005 /* MPAutotypeAction.m */,
+				A124A6300000000000000006 /* MPAutotypeAction.h */,
 			);
 			name = Parser;
 			sourceTree = "<group>";
@@ -2060,6 +2071,7 @@
 				Base,
 				fr,
 				"zh-Hans",
+				"zh-Hant",
 				nl,
 				ru,
 				it,
@@ -2431,6 +2443,8 @@
 				4CEED1C617D7BD0E007180F1 /* NSError+Messages.m in Sources */,
 				4C00E33817D8FA3500F37192 /* DDHotKeyCenter.m in Sources */,
 				4C5EF816218CA03F0003C00E /* MPAutotypeParser.m in Sources */,
+				A124A6300000000000000001 /* MPAutotypeSequence.m in Sources */,
+				A124A6300000000000000004 /* MPAutotypeAction.m in Sources */,
 				4C224B4217DFCB2400FF6AEE /* MPNumericalInputFormatter.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -2727,6 +2741,7 @@
 				4C7615771764C4A40015A1A6 /* de */,
 				4C5CD34017D158DE000B7F38 /* fr */,
 				601F811818E016340028F3DE /* zh-Hans */,
+				A124A6300000000000000007 /* zh-Hant */,
 				BD6C366319484CF40089EB37 /* nl */,
 				FA638D1F1C39BFCC00B10CC6 /* ru */,
 				4C43B02F1E266A3A000CB4D7 /* pl */,

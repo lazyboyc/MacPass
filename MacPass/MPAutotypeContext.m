@@ -21,12 +21,15 @@
 //
 
 #import "MPAutotypeContext.h"
+#import "MPAutotypeSequence.h"
 
 #import "KeePassKit/KeePassKit.h"
 
 @interface MPAutotypeContext () {
   NSString *_evaluatedCommand;
+  NSString *_encodedEvaluatedCommand;
 }
+@property (strong) MPAutotypeSequence *evaluator;
 
 @end
 
@@ -47,7 +50,7 @@
   if(self) {
     _command = [sequence copy];
     _entry = entry;
-    _normalizedCommand = sequence.kpk_normalizedAutotypeSequence;
+    _normalizedCommand = [MPAutotypeSequence normalize:sequence];
   }
   return self;
 }
@@ -75,18 +78,44 @@
   return (self.normalizedCommand != nil);
 }
 
+- (MPAutotypeSequence *)evaluator {
+  if(!_evaluator) _evaluator = [[MPAutotypeSequence alloc] initWithEntry:self.entry preview:NO];
+  return _evaluator;
+}
+
 - (NSString *)evaluatedCommand {
   if(!_evaluatedCommand) {
-    _evaluatedCommand = [[self.normalizedCommand kpk_finalValueForEntry:self.entry] copy];
+    _evaluatedCommand = [self.evaluator evaluate:self.normalizedCommand encode:NO];
   }
   return _evaluatedCommand;
 }
 
+- (NSString *)encodedEvaluatedCommand {
+  if(!_encodedEvaluatedCommand) {
+    MPAutotypeSequence *preview = [[MPAutotypeSequence alloc] initWithEntry:self.entry preview:YES];
+    [preview evaluate:self.normalizedCommand encode:YES];
+    if(preview.error) {
+      return @"";
+    }
+    _encodedEvaluatedCommand = [self.evaluator evaluate:self.normalizedCommand encode:YES];
+  }
+  return _encodedEvaluatedCommand;
+}
+
+- (NSString *)encodedPreviewCommand {
+  MPAutotypeSequence *preview = [[MPAutotypeSequence alloc] initWithEntry:self.entry preview:YES];
+  return [preview evaluate:self.normalizedCommand encode:YES];
+}
+
+- (NSString *)evaluationError {
+  MPAutotypeSequence *preview = [[MPAutotypeSequence alloc] initWithEntry:self.entry preview:YES];
+  [preview evaluate:self.normalizedCommand encode:YES];
+  return self.evaluator.error ?: preview.error;
+}
+
 - (NSString *)maskedEvaluatedCommand {
-  NSString *passwordPlaceholder = [NSString stringWithFormat:@"{%@}",kKPKPasswordKey];
-  NSString *normalized = self.normalizedCommand;
-  NSString *masked = [normalized stringByReplacingOccurrencesOfString:passwordPlaceholder withString:@"•••" options:NSCaseInsensitiveSearch range:NSMakeRange(0, normalized.length)];
-  return [[masked kpk_finalValueForEntry:self.entry options:KPKCommandEvaluationOptionSkipUserInteraction|KPKCommandEvaluationOptionReadOnly] copy];
+  MPAutotypeSequence *preview = [[MPAutotypeSequence alloc] initWithEntry:self.entry preview:YES];
+  return [preview evaluate:self.normalizedCommand encode:NO];
 }
 
 - (NSString *)description {

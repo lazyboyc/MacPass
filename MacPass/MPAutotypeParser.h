@@ -17,6 +17,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 @property (nonatomic, copy, readonly) NSArray<MPAutotypeCommand *> *commands;
 @property (readonly, strong) MPAutotypeContext *context;
+@property (nonatomic, copy, readonly) NSString *error;
 
 - (instancetype)initWithContext:(MPAutotypeContext *)context;
 

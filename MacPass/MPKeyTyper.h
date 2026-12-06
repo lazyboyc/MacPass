@@ -23,6 +23,8 @@ NS_ASSUME_NONNULL_BEGIN
  *  @param flags   modifier flags for the key press event
  */
 + (void)sendKey:(MPModifiedKey)key;
++ (void)sendKey:(MPModifiedKey)key down:(BOOL)down;
++ (void)releaseHeldKeys;
 
 + (void)sendText:(NSString *)text;
 
