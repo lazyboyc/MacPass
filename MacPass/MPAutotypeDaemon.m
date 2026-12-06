@@ -139,6 +139,10 @@ static MPAutotypeDaemon *_sharedInstance;
 }
 
 - (void)_didPressHotKey {
+  if(self.matchSelectionWindow) {
+    [self.matchSelectionWindow makeKeyAndOrderFront:nil];
+    return;
+  }
   MPAutotypeEnvironment *env = [MPAutotypeEnvironment environmentWithTargetApplication:NSWorkspace.sharedWorkspace.frontmostApplication entry:nil overrideSequence:nil];
   [self _runAutotypeWithEnvironment:env];
 }
@@ -253,23 +257,32 @@ static MPAutotypeDaemon *_sharedInstance;
     return; // wait for the unlock to happen
   }
 
+  [self _runAutotypeForUnlockedDocuments:unlockedDocuments withEnvironment:env];
+}
+
+- (void)_runAutotypeForUnlockedDocuments:(NSArray<MPDocument *> *)documents withEnvironment:(MPAutotypeEnvironment *)env {
   MPAutotypeContext *context = [self _autotypeContextForDocuments:documents withEnvironment:env];
   if(self.matchSelectionWindow) {
     return; // we present the match selection window, just return
   }
   if(!env.preferredEntry) {
+    if(!context) {
+      NSMutableArray<MPAutotypeContext *> *candidates = [[NSMutableArray alloc] init];
+      for(MPDocument *document in documents) {
+        for(KPKEntry *entry in document.root.autotypeableChildEntries) {
+          MPAutotypeContext *candidate = [[MPAutotypeContext alloc] initWithDefaultSequenceForEntry:entry];
+          if(candidate.valid) {
+            [candidates addObject:candidate];
+          }
+        }
+      }
+      [self _presentCandidates:candidates forEnvironment:env searchable:YES];
+      return;
+    }
     NSUserNotification *notification = [[NSUserNotification alloc] init];
     notification.title = NSLocalizedString(@"AUTOTYPE_NOTIFICATION_MATCH_TITLE", "Notification: Title for autotype feedback");
     notification.userInfo = @{MPUserNotificationTypeKey : MPUserNotificationTypeAutotypeFeedback};
-    if(context) {
-      notification.informativeText = [NSString stringWithFormat:NSLocalizedString(@"AUTOTYPE_NOTIFICATION_SINGLE_MATCH_FOR_%@", "Notification: Autotype found a single match "
-                                                                                                                                "for %@ (string placeholder)."),
-                                                                env.windowTitle];
-    } else {
-      notification.informativeText = [NSString stringWithFormat:NSLocalizedString(@"AUTOTYPE_NOTIFICATION_NO_MATCH_FOR_%@", "Noticiation: Autotype failed to find a match "
-                                                                                                                            "for %@ (string placeholder)"),
-                                                                env.windowTitle];
-    }
+    notification.informativeText = [NSString stringWithFormat:NSLocalizedString(@"AUTOTYPE_NOTIFICATION_SINGLE_MATCH_FOR_%@", "Notification: Autotype found a single match for %@."), env.windowTitle];
     [NSUserNotificationCenter.defaultUserNotificationCenter deliverNotification:notification];
   }
   [self _runAutotypeWithEnvironment:env forContext:context];
@@ -289,7 +302,7 @@ static MPAutotypeDaemon *_sharedInstance;
   }
   /* present selection and return if more than one hit */
   if(autotypeCandidates.count > 1) {
-    [self _presentCandiadates:autotypeCandidates forEnvironment:environment];
+    [self _presentCandidates:autotypeCandidates forEnvironment:environment searchable:NO];
     return nil;
   }
 
@@ -298,7 +311,7 @@ static MPAutotypeDaemon *_sharedInstance;
 
   /* present confirmation if set on global autotype */
   if(isGlobalAutotype && alwaysShowCandidateSelection) {
-    [self _presentCandiadates:autotypeCandidates forEnvironment:environment];
+    [self _presentCandidates:autotypeCandidates forEnvironment:environment searchable:NO];
     return nil;
   }
   /* return single hit */
@@ -372,13 +385,17 @@ static MPAutotypeDaemon *_sharedInstance;
   }
 }
 
-- (void)_presentCandiadates:(NSArray *)candidates forEnvironment:(MPAutotypeEnvironment *)environment {
+- (void)_presentCandidates:(NSArray<MPAutotypeContext *> *)candidates forEnvironment:(MPAutotypeEnvironment *)environment searchable:(BOOL)searchable {
   if(!self.matchSelectionWindow) {
     self.matchSelectionWindow = [[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, 100, 100) styleMask:NSWindowStyleMaskResizable | NSWindowStyleMaskNonactivatingPanel | NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:YES];
     self.matchSelectionWindow.level = kCGAssistiveTechHighWindowLevel;
     MPAutotypeCandidateSelectionViewController *vc = [[MPAutotypeCandidateSelectionViewController alloc] init];
     vc.candidates = candidates;
     vc.environment = environment;
+    vc.searchable = searchable;
+    if(searchable) {
+      self.matchSelectionWindow.title = NSLocalizedString(@"AUTOTYPE_NOTIFICATION_MATCH_TITLE", "Autotype window title");
+    }
     self.matchSelectionWindow.collectionBehavior |= (NSWindowCollectionBehaviorFullScreenAuxiliary | NSWindowCollectionBehaviorMoveToActiveSpace | NSWindowCollectionBehaviorTransient);
     self.matchSelectionWindow.contentViewController = vc;
   }
@@ -409,6 +426,12 @@ static MPAutotypeDaemon *_sharedInstance;
 #pragma mark Application information
 - (BOOL)_orderApplicationToFront:(pid_t)processIdentifier completionHandler:(void (^_Nullable)(BOOL success))completionHandler {
   NSRunningApplication *runningApplication = [NSRunningApplication runningApplicationWithProcessIdentifier:processIdentifier];
+  if(!runningApplication || runningApplication.terminated) {
+    if(completionHandler) {
+      completionHandler(NO);
+    }
+    return NO;
+  }
   NSRunningApplication *frontApplication = NSWorkspace.sharedWorkspace.frontmostApplication;
   if(frontApplication.processIdentifier == processIdentifier) {
     return YES;

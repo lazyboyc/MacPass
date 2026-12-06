@@ -31,8 +31,8 @@
     else {
       NSDictionary *frontApplicationInfoDict = targetApplication.mp_infoDictionary;
       
-      _pid = [frontApplicationInfoDict[MPProcessIdentifierKey] intValue];
-      _windowTitle = frontApplicationInfoDict[MPWindowTitleKey];
+      _pid = targetApplication.processIdentifier;
+      _windowTitle = frontApplicationInfoDict[MPWindowTitleKey] ?: @"";
       _windowId = (CGWindowID)[frontApplicationInfoDict[MPWindowIDKey] integerValue];
       
       /* if we have any resolvers, let them provide the window title */

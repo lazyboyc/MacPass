@@ -128,6 +128,12 @@
 /* Noticiation: Autotype failed to find a match for %@ (string placeholder) */
 "AUTOTYPE_NOTIFICATION_NO_MATCH_FOR_%@" = "No Match for %@!";
 
+"AUTOTYPE_SEARCH_NO_MATCH_FOR_%@" = "No matching entry for “%@”.";
+"AUTOTYPE_SEARCH_NO_MATCH" = "No entry matched the target window.";
+"AUTOTYPE_SEARCH_PLACEHOLDER" = "Search titles, usernames, URLs, or tags";
+"AUTOTYPE_SEARCH_NO_RESULTS" = "No entries match your search.";
+"AUTOTYPE_SEARCH_NO_ENTRIES" = "No entries with Auto-Type are available.";
+
 /* Title for autotype feedback on missing permissions */
 "AUTOTYPE_NOTIFICATION_PERMISSIONS_MISSING_TITLE" = "Missing permissions";
 

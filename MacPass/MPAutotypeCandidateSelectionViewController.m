@@ -23,17 +23,22 @@
 #import "MPAutotypeContext.h"
 #import "MPAutotypeDaemon.h"
 #import "MPAutotypeEnvironment.h"
+#import "MPDocument.h"
 #import "MPExtendedTableCellView.h"
 
 #import "KPKNode+IconImage.h"
 
 #import <KeePassKit/KeePassKit.h>
 
-@interface MPAutotypeCandidateSelectionViewController () <NSTableViewDataSource, NSTableViewDelegate>
+@interface MPAutotypeCandidateSelectionViewController () <NSTableViewDataSource, NSTableViewDelegate, NSSearchFieldDelegate>
 @property (strong) IBOutlet NSButton *selectAutotypeContextButton;
 @property (strong) IBOutlet NSTableView *contextTableView;
 @property (strong) IBOutlet NSTextField *messageTextField;
 @property (strong) IBOutlet NSImageView *targetApplicationImageView;
+@property (strong) IBOutlet NSStackView *headerStackView;
+@property (strong) NSSearchField *searchField;
+@property (strong) NSTextField *emptyResultsLabel;
+@property (copy) NSArray<MPAutotypeContext *> *visibleCandidates;
 @end
 
 @implementation MPAutotypeCandidateSelectionViewController
@@ -46,6 +51,11 @@
   [super viewDidLoad];
 
   self.selectAutotypeContextButton.enabled = NO;
+  if(self.isSearchable) {
+    [self _configureSearch];
+    return;
+  }
+  self.visibleCandidates = self.candidates;
 
   NSRunningApplication *targetApplication = [NSRunningApplication runningApplicationWithProcessIdentifier:self.environment.pid];
   if(nil != targetApplication) {
@@ -69,19 +79,134 @@
   [self tableViewSelectionDidChange:notification];
 }
 
+- (void)viewDidAppear {
+  [super viewDidAppear];
+  if(self.isSearchable) {
+    self.view.window.initialFirstResponder = self.searchField;
+    [self.view.window makeFirstResponder:self.searchField];
+  }
+}
+
+- (void)_configureSearch {
+  NSRunningApplication *application = [NSRunningApplication runningApplicationWithProcessIdentifier:self.environment.pid];
+  NSString *target = self.environment.windowTitle.length > 0 ? self.environment.windowTitle : application.localizedName;
+  self.messageTextField.stringValue = target.length > 0
+    ? [NSString stringWithFormat:NSLocalizedString(@"AUTOTYPE_SEARCH_NO_MATCH_FOR_%@", "The target window did not match an entry."), target]
+    : NSLocalizedString(@"AUTOTYPE_SEARCH_NO_MATCH", "The target window did not match an entry.");
+  self.targetApplicationImageView.hidden = YES;
+
+  self.searchField = [[NSSearchField alloc] initWithFrame:NSZeroRect];
+  self.searchField.translatesAutoresizingMaskIntoConstraints = NO;
+  self.searchField.placeholderString = NSLocalizedString(@"AUTOTYPE_SEARCH_PLACEHOLDER", "Fields that can be searched in the autotype window.");
+  self.searchField.accessibilityLabel = self.searchField.placeholderString;
+  self.searchField.delegate = self;
+  [self.headerStackView addArrangedSubview:self.searchField];
+
+  NSScrollView *scrollView = self.contextTableView.enclosingScrollView;
+  self.emptyResultsLabel = [NSTextField labelWithString:@""];
+  self.emptyResultsLabel.translatesAutoresizingMaskIntoConstraints = NO;
+  self.emptyResultsLabel.textColor = NSColor.secondaryLabelColor;
+  [self.view addSubview:self.emptyResultsLabel positioned:NSWindowAbove relativeTo:scrollView];
+  [NSLayoutConstraint activateConstraints:@[
+    [self.searchField.widthAnchor constraintEqualToAnchor:self.headerStackView.widthAnchor],
+    [scrollView.heightAnchor constraintGreaterThanOrEqualToConstant:192],
+    [self.emptyResultsLabel.centerXAnchor constraintEqualToAnchor:scrollView.centerXAnchor],
+    [self.emptyResultsLabel.centerYAnchor constraintEqualToAnchor:scrollView.centerYAnchor],
+    [self.emptyResultsLabel.widthAnchor constraintLessThanOrEqualToAnchor:scrollView.widthAnchor constant:-16]
+  ]];
+  self.contextTableView.allowsEmptySelection = YES;
+  self.contextTableView.nextKeyView = self.selectAutotypeContextButton;
+  self.searchField.nextKeyView = self.contextTableView;
+  [self _updateSearchResults];
+
+  [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(_databaseDidLock:) name:MPDocumentDidLockDatabaseNotification object:nil];
+}
+
+- (void)_databaseDidLock:(NSNotification *)notification {
+  [self cancelSelection:self];
+}
+
+- (void)_updateSearchResults {
+  NSString *query = [self.searchField.stringValue stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+  if(query.length == 0) {
+    self.visibleCandidates = self.candidates;
+  } else {
+    self.visibleCandidates = [self.candidates filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(MPAutotypeContext *context, NSDictionary *bindings) {
+      KPKEntry *entry = context.entry;
+      return [entry.title localizedStandardContainsString:query] || [entry.username localizedStandardContainsString:query] ||
+             [entry.url localizedStandardContainsString:query] || [[entry.tags componentsJoinedByString:@" "] localizedStandardContainsString:query];
+    }]];
+  }
+
+  [self.contextTableView reloadData];
+  if(query.length > 0 && self.visibleCandidates.count > 0) {
+    [self.contextTableView selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
+    [self.contextTableView scrollRowToVisible:0];
+  } else {
+    [self.contextTableView deselectAll:nil];
+  }
+  self.selectAutotypeContextButton.enabled = self.contextTableView.selectedRow >= 0;
+  self.emptyResultsLabel.hidden = self.visibleCandidates.count > 0;
+  self.emptyResultsLabel.stringValue = self.candidates.count > 0
+    ? NSLocalizedString(@"AUTOTYPE_SEARCH_NO_RESULTS", "The search returned no entries.")
+    : NSLocalizedString(@"AUTOTYPE_SEARCH_NO_ENTRIES", "There are no eligible entries in the unlocked databases.");
+}
+
+#pragma mark NSSearchFieldDelegate
+
+- (void)controlTextDidChange:(NSNotification *)notification {
+  [self _updateSearchResults];
+}
+
+- (BOOL)control:(NSControl *)control textView:(NSTextView *)textView doCommandBySelector:(SEL)selector {
+  if(textView.hasMarkedText) {
+    return NO;
+  }
+  if(selector == @selector(cancelOperation:)) {
+    [self cancelSelection:control];
+    return YES;
+  }
+  if(selector == @selector(insertNewline:)) {
+    if(self.selectAutotypeContextButton.enabled) {
+      [self selectAutotypeContext:control];
+    }
+    return YES;
+  }
+  if((selector == @selector(moveDown:) || selector == @selector(moveUp:)) && self.visibleCandidates.count > 0) {
+    NSInteger offset = selector == @selector(moveDown:) ? 1 : -1;
+    NSInteger row = MAX(0, MIN(self.contextTableView.selectedRow + offset, (NSInteger)self.visibleCandidates.count - 1));
+    [self.contextTableView selectRowIndexes:[NSIndexSet indexSetWithIndex:row] byExtendingSelection:NO];
+    [self.contextTableView scrollRowToVisible:row];
+    return YES;
+  }
+  return NO;
+}
+
 #pragma mark NSTableViewDataSource
 
 - (NSInteger)numberOfRowsInTableView:(NSTableView *)tableView {
-  return self.candidates.count;
+  return self.visibleCandidates.count;
 }
 
 #pragma mark NSTableViewDelegate
 
 - (NSView *)tableView:(NSTableView *)tableView viewForTableColumn:(NSTableColumn *)tableColumn row:(NSInteger)row {
   MPExtendedTableCellView *view = [tableView makeViewWithIdentifier:tableColumn.identifier owner:self];
-  MPAutotypeContext *context = self.candidates[row];
-  view.addionalTextField.stringValue = context.maskedEvaluatedCommand;
-  view.textField.stringValue = context.entry.title;
+  MPAutotypeContext *context = self.visibleCandidates[row];
+  KPKEntry *entry = context.entry;
+  view.textField.stringValue = entry.title ?: @"";
+  if(self.isSearchable) {
+    NSArray<NSString *> *details = @[entry.username ?: @"", entry.url ?: @"", entry.parent.title ?: @""];
+    NSMutableArray<NSString *> *visibleDetails = [[NSMutableArray alloc] init];
+    for(NSString *detail in details) {
+      if(detail.length > 0) {
+        [visibleDetails addObject:detail];
+      }
+    }
+    view.addionalTextField.stringValue = [visibleDetails componentsJoinedByString:@"  ·  "];
+  } else {
+    view.addionalTextField.stringValue = context.maskedEvaluatedCommand ?: @"";
+  }
   view.imageView.image = context.entry.iconImage;
   return view;
 }
@@ -96,13 +221,29 @@
 
 #pragma mark Actions
 - (void)selectAutotypeContext:(id)sender {
+  if(sender == self.contextTableView && self.contextTableView.clickedRow < 0) {
+    return;
+  }
   NSInteger selectedRow = self.contextTableView.selectedRow;
-  if(selectedRow >= 0 && selectedRow < self.candidates.count) {
-    [MPAutotypeDaemon.defaultDaemon selectAutotypeContext:self.candidates[selectedRow] forEnvironment:self.environment];
+  if(selectedRow < 0 || selectedRow >= self.visibleCandidates.count) {
+    return;
   }
-  else {
-    [self cancelSelection:sender]; // cancel since the selection was invalid!
+  MPAutotypeContext *context = self.visibleCandidates[selectedRow];
+  if(self.isSearchable) {
+    KPKEntry *entry = context.entry;
+    BOOL entryAvailable = NO;
+    for(MPDocument *document in NSApp.orderedDocuments) {
+      if(!document.encrypted && document.root == entry.rootGroup && entry.parent.isAutotypeable && entry.autotype.enabled) {
+        entryAvailable = YES;
+        break;
+      }
+    }
+    if(!entryAvailable) {
+      [self cancelSelection:sender];
+      return;
+    }
   }
+  [MPAutotypeDaemon.defaultDaemon selectAutotypeContext:context forEnvironment:self.environment];
 }
 
 - (void)cancelSelection:(id)sender {

@@ -31,6 +31,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 @property (strong) MPAutotypeEnvironment *environment;
 @property (copy) NSArray<MPAutotypeContext *> *candidates;
+@property (nonatomic, assign, getter=isSearchable) BOOL searchable;
  
 - (IBAction)selectAutotypeContext:(id)sender;
 - (IBAction)cancelSelection:(id)sender;

@@ -95,6 +95,12 @@
 /* Noticiation: Autotype failed to find a match for %@ (string placeholder) */
 "AUTOTYPE_NOTIFICATION_NO_MATCH_FOR_%@" = "沒有找到匹配 %@！";
 
+"AUTOTYPE_SEARCH_NO_MATCH_FOR_%@" = "沒有找到與「%@」相符的項目。";
+"AUTOTYPE_SEARCH_NO_MATCH" = "沒有找到與目標視窗相符的項目。";
+"AUTOTYPE_SEARCH_PLACEHOLDER" = "搜尋標題、使用者名稱、網址或標籤";
+"AUTOTYPE_SEARCH_NO_RESULTS" = "沒有符合搜尋條件的項目。";
+"AUTOTYPE_SEARCH_NO_ENTRIES" = "沒有可自動輸入的項目。";
+
 /* Title for autotype feedback on missing permissions */
 "AUTOTYPE_NOTIFICATION_PERMISSIONS_MISSING_TITLE" = "缺失許可權";
 

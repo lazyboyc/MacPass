@@ -11,15 +11,39 @@
 #import <XCTest/XCTest.h>
 #import <KeePassKit/KeePassKit.h>
 
+#import "MPAutotypeCandidateSelectionViewController.h"
 #import "MPAutotypeCommand.h"
 #import "MPAutotypeContext.h"
+#import "MPAutotypeDaemon.h"
+#import "MPAutotypeEnvironment.h"
 #import "MPAutotypePaste.h"
 #import "MPAutotypeKeyPress.h"
+#import "MPConstants.h"
+#import "MPDocument.h"
 
 #import "MPSettingsHelper.h"
 
 #import "MPKeyMapper.h"
 
+@interface MPAutotypeDaemon (MPTestAutotype)
+- (void)_runAutotypeForUnlockedDocuments:(NSArray<MPDocument *> *)documents withEnvironment:(MPAutotypeEnvironment *)environment;
+@end
+
+@interface MPAutotypeCandidateSelectionViewController (MPTestAutotype) <NSSearchFieldDelegate>
+@property (readonly) NSSearchField *searchField;
+@property (readonly) NSTableView *contextTableView;
+@property (readonly) NSButton *selectAutotypeContextButton;
+@property (readonly) NSArray<MPAutotypeContext *> *visibleCandidates;
+@end
+
+@interface MPTestAutotypeEnvironment : MPAutotypeEnvironment
+@end
+
+@implementation MPTestAutotypeEnvironment
+- (NSString *)windowTitle {
+  return @"Unmatched Login Window";
+}
+@end
 
 @interface MPTestAutotype : XCTestCase
 @property (strong) KPKEntry *entry;
@@ -39,6 +63,60 @@
 - (void)tearDown {
   self.entry = nil;
   [super tearDown];
+}
+
+- (void)testGlobalAutotypeSearchesEligibleEntriesWhenWindowHasNoMatch {
+  MPDocument *document = [[MPDocument alloc] initWithType:MPKdbxDocumentUTI error:NULL];
+  KPKEntry *account = [document.tree createEntry:document.root];
+  account.title = @"Example account";
+  account.username = @"Café User";
+  account.url = @"https://login.example.com";
+  account.tags = @[@"personal"];
+  account.password = @"NotIndexedForSearch";
+  account.autotype.defaultKeystrokeSequence = @"{USERNAME}{TAB}{PASSWORD}";
+  [account addToGroup:document.root];
+
+  KPKEntry *disabled = [document.tree createEntry:document.root];
+  disabled.title = @"Disabled account";
+  disabled.autotype.enabled = NO;
+  [disabled addToGroup:document.root];
+
+  MPAutotypeDaemon *daemon = MPAutotypeDaemon.defaultDaemon;
+  MPAutotypeEnvironment *environment = [MPTestAutotypeEnvironment environmentWithTargetApplication:nil entry:nil overrideSequence:nil];
+  [daemon _runAutotypeForUnlockedDocuments:@[document] withEnvironment:environment];
+  MPAutotypeCandidateSelectionViewController *controller = (id)daemon.matchSelectionWindow.contentViewController;
+  [self addTeardownBlock:^{
+    if(daemon.matchSelectionWindow.contentViewController == controller) {
+      [controller cancelSelection:controller];
+    }
+  }];
+  XCTAssertTrue(controller.isSearchable);
+  XCTAssertNotNil(controller.searchField);
+  NSTextView *fieldEditor = (id)controller.searchField.currentEditor;
+  XCTAssertNotNil(fieldEditor);
+  XCTAssertEqual(daemon.matchSelectionWindow.firstResponder, fieldEditor);
+  XCTAssertFalse(controller.selectAutotypeContextButton.enabled);
+  XCTAssertEqual(controller.contextTableView.selectedRow, -1);
+
+  for(NSString *query in @[@"Example account", @" CAFE ", @"login.example.com", @"personal"]) {
+    controller.searchField.stringValue = query;
+    [controller controlTextDidChange:[NSNotification notificationWithName:NSControlTextDidChangeNotification object:controller.searchField]];
+    XCTAssertEqual(controller.visibleCandidates.count, 1, @"%@", query);
+    XCTAssertEqual(controller.visibleCandidates.firstObject.entry, account);
+    XCTAssertEqualObjects(controller.visibleCandidates.firstObject.command, @"{USERNAME}{TAB}{PASSWORD}");
+    XCTAssertTrue(controller.selectAutotypeContextButton.enabled);
+  }
+
+  for(NSString *query in @[@"Disabled account", @"NotIndexedForSearch"]) {
+    controller.searchField.stringValue = query;
+    [controller controlTextDidChange:[NSNotification notificationWithName:NSControlTextDidChangeNotification object:controller.searchField]];
+    XCTAssertEqual(controller.visibleCandidates.count, 0);
+    XCTAssertFalse(controller.selectAutotypeContextButton.enabled);
+  }
+  XCTAssertTrue([controller control:controller.searchField textView:fieldEditor doCommandBySelector:@selector(insertNewline:)]);
+  XCTAssertNotNil(daemon.matchSelectionWindow);
+  XCTAssertTrue([controller control:controller.searchField textView:fieldEditor doCommandBySelector:@selector(cancelOperation:)]);
+  XCTAssertNil(daemon.matchSelectionWindow);
 }
 
 - (void)testCaseInsenstivieKeyPress {
