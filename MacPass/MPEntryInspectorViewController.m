@@ -385,16 +385,38 @@ typedef NS_ENUM(NSUInteger, MPInpspectorEditorIndex) {
 }
 
 - (IBAction)showAutotypeBuilder:(id)sender {
-  NSView *location;
+  NSView *location = nil;
   if([sender isKindOfClass:NSButton.class]) {
     location = sender;
-    [sender setEnabled:NO];
   }
   if([sender isKindOfClass:NSMenuItem.class]) {
     location = [sender representedObject];
   }
+  if(![location isKindOfClass:NSView.class]) return;
   MPAutotypeBuilderViewController *autotypeBuilder = [[MPAutotypeBuilderViewController alloc] init];
   autotypeBuilder.representedObject = self.representedObject;
+  __weak id<MPModelChangeObserving> observer = self.observer;
+  if(location == self.showCustomAssociationSequenceAutotypeBuilderButton) {
+    NSInteger row = self.windowAssociationsTableView.selectedRow;
+    if(row < 0 || row >= self.representedEntry.autotype.associations.count) return;
+    KPKWindowAssociation *association = self.representedEntry.autotype.associations[row];
+    autotypeBuilder.sequence = association.keystrokeSequence;
+    autotypeBuilder.sequenceHandler = ^(NSString *sequence) {
+      [observer willChangeModelProperty];
+      association.keystrokeSequence = sequence;
+      [observer didChangeModelProperty];
+    };
+  }
+  else {
+    KPKEntry *entry = self.representedEntry;
+    autotypeBuilder.sequence = entry.autotype.defaultKeystrokeSequence;
+    autotypeBuilder.sequenceHandler = ^(NSString *sequence) {
+      [observer willChangeModelProperty];
+      entry.autotype.defaultKeystrokeSequence = sequence;
+      [observer didChangeModelProperty];
+    };
+  }
+  if([sender isKindOfClass:NSButton.class]) [sender setEnabled:NO];
   [self _showPopopver:autotypeBuilder atView:location onEdge:NSMinYEdge];
 }
 

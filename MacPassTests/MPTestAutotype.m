@@ -12,6 +12,7 @@
 #import <KeePassKit/KeePassKit.h>
 
 #import "MPAutotypeCandidateSelectionViewController.h"
+#import "MPAutotypeBuilderViewController.h"
 #import "MPAutotypeCommand.h"
 #import "MPAutotypeContext.h"
 #import "MPAutotypeDaemon.h"
@@ -24,6 +25,7 @@
 #import "MPAutotypeKeyPress.h"
 #import "MPConstants.h"
 #import "MPDocument.h"
+#import "MPEntryInspectorViewController.h"
 
 #import "MPSettingsHelper.h"
 
@@ -63,6 +65,45 @@
 @interface MPAutotypeSequence (MPTestAutotype)
 @property (strong) NSPasteboard *pasteboard;
 @end
+
+@interface MPAutotypeBuilderViewController (MPTestAutotype) <NSTextViewDelegate>
+@property (readonly) NSTextView *sequenceTextView;
+@property (readonly) NSTextView *placeholderTextView;
+@property (readonly) NSSearchField *placeholderSearchField;
+- (void)controlTextDidChange:(NSNotification *)notification;
+- (NSString *)_descriptionForPlaceholder:(NSString *)token;
+- (void)insertPlaceholder:(NSString *)placeholder;
+- (void)applySequence:(id)sender;
+- (void)cancel:(id)sender;
+@end
+
+@interface MPTestAutotypeBuilder : MPAutotypeBuilderViewController
+@property (assign) BOOL dismissed;
+@end
+
+@implementation MPTestAutotypeBuilder
+- (void)dismissController:(id)sender {
+  self.dismissed = YES;
+}
+@end
+
+@interface MPTestAutotypeInspector : MPEntryInspectorViewController
+@property (strong) MPAutotypeBuilderViewController *builder;
+@end
+
+@implementation MPTestAutotypeInspector
+- (void)_showPopopver:(NSViewController *)viewController atView:(NSView *)view onEdge:(NSRectEdge)edge {
+  self.builder = (MPAutotypeBuilderViewController *)viewController;
+}
+@end
+
+@interface MPTestAutotypeAssociationTable : NSTableView
+@end
+
+@implementation MPTestAutotypeAssociationTable
+- (NSInteger)selectedRow { return 0; }
+@end
+
 
 @interface MPTestAutotype : XCTestCase
 @property (strong) KPKEntry *entry;
@@ -136,6 +177,234 @@
   XCTAssertNotNil(daemon.matchSelectionWindow);
   XCTAssertTrue([controller control:controller.searchField textView:fieldEditor doCommandBySelector:@selector(cancelOperation:)]);
   XCTAssertNil(daemon.matchSelectionWindow);
+}
+
+- (void)testBuilderLoadsSequenceAndInsertsAtSelection {
+  MPTestAutotypeBuilder *builder = [[MPTestAutotypeBuilder alloc] init];
+  builder.sequence = @"{UserName}{Password}";
+  [builder view];
+  XCTAssertEqualObjects(builder.sequenceTextView.string, builder.sequence);
+  XCTAssertGreaterThanOrEqual(builder.preferredContentSize.width, 720);
+  XCTAssertGreaterThanOrEqual(builder.preferredContentSize.height, 600);
+  builder.sequenceTextView.selectedRange = NSMakeRange(10, 0);
+  XCTAssertTrue([builder textView:builder.placeholderTextView clickedOnLink:@"{TAB}" atIndex:0]);
+  XCTAssertEqualObjects(builder.sequence, @"{UserName}{TAB}{Password}");
+  XCTAssertEqual(builder.sequenceTextView.selectedRange.location, 15);
+  builder.sequenceTextView.selectedRange = NSMakeRange(15, 10);
+  [builder insertPlaceholder:@"{Notes}"];
+  XCTAssertEqualObjects(builder.sequence, @"{UserName}{TAB}{Notes}");
+  [builder insertPlaceholder:@"+"];
+  XCTAssertEqualObjects(builder.sequence, @"{UserName}{TAB}{Notes}+");
+}
+
+- (void)testBuilderPlaceholderTableUsesLinksAndCustomFieldNames {
+  KPKAttribute *custom = [[KPKAttribute alloc] initWithKey:@"Account email" value:@"Private field value"];
+  [self.entry addCustomAttribute:custom];
+  MPTestAutotypeBuilder *builder = [[MPTestAutotypeBuilder alloc] init];
+  builder.representedObject = self.entry;
+  [builder view];
+  NSTextStorage *table = builder.placeholderTextView.textStorage;
+  XCTAssertEqual([table.string rangeOfString:@"\n\n"].location, NSNotFound);
+  XCTAssertEqual([table.string rangeOfString:custom.value].location, NSNotFound);
+  for(NSString *token in @[@"{Title}", @"{S:Account email}", @"{F16}", @"{NUMPAD9}", @"{PASSWORD_ENC}", @"{CMD:/C/O/}", @"{DT_UTC_SECOND}", @"{PASSWORDBOX}", @"{TOTP}"]) {
+    NSRange range = [table.string rangeOfString:token];
+    XCTAssertNotEqual(range.location, NSNotFound, @"%@", token);
+    if(range.location != NSNotFound) XCTAssertEqualObjects([table attribute:NSLinkAttributeName atIndex:range.location effectiveRange:NULL], token);
+  }
+  for(NSString *modifier in @[@"+", @"^", @"%"]) {
+    NSRange range = [table.string rangeOfString:[@": " stringByAppendingString:modifier]];
+    XCTAssertNotEqual(range.location, NSNotFound);
+    if(range.location != NSNotFound) XCTAssertEqualObjects([table attribute:NSLinkAttributeName atIndex:range.location + 2 effectiveRange:NULL], modifier);
+  }
+}
+
+- (void)testBuilderAppliesOnlyWhenConfirmed {
+  MPTestAutotypeBuilder *builder = [[MPTestAutotypeBuilder alloc] init];
+  builder.sequence = @"Original";
+  __block NSString *saved = @"Original";
+  builder.sequenceHandler = ^(NSString *sequence) { saved = sequence; };
+  [builder view];
+  builder.sequenceTextView.selectedRange = NSMakeRange(0, 8);
+  [builder insertPlaceholder:@"{Title}"];
+  XCTAssertEqualObjects(saved, @"Original");
+  [builder cancel:nil];
+  XCTAssertTrue(builder.dismissed);
+  XCTAssertEqualObjects(saved, @"Original");
+  builder.dismissed = NO;
+  [builder applySequence:nil];
+  XCTAssertTrue(builder.dismissed);
+  XCTAssertEqualObjects(saved, @"{Title}");
+}
+
+- (void)testBuilderSearchFiltersNamesDescriptionsAndCategories {
+  KPKAttribute *custom = [[KPKAttribute alloc] initWithKey:@"Account email" value:@"Private field value"];
+  [self.entry addCustomAttribute:custom];
+  MPTestAutotypeBuilder *builder = [[MPTestAutotypeBuilder alloc] init];
+  builder.representedObject = self.entry;
+  builder.sequence = @"{UserName}{Password}";
+  [builder view];
+  builder.sequenceTextView.selectedRange = NSMakeRange(10, 0);
+  NSString *completeTable = builder.placeholderTextView.string;
+  NSNotification *changed = [NSNotification notificationWithName:NSControlTextDidChangeNotification object:builder.placeholderSearchField];
+  builder.placeholderSearchField.stringValue = @"  uRl:HoSt \n";
+  [builder controlTextDidChange:changed];
+  XCTAssertTrue([builder.placeholderTextView.string containsString:@"{URL:HOST}"]);
+  XCTAssertFalse([builder.placeholderTextView.string containsString:@"{Title}"]);
+  XCTAssertFalse([builder.placeholderTextView.string containsString:NSLocalizedString(@"AUTOTYPE_BUILDER_DEFAULT_FIELDS", @"")]);
+  XCTAssertEqualObjects(builder.sequence, @"{UserName}{Password}");
+  XCTAssertTrue(NSEqualRanges(builder.sequenceTextView.selectedRange, NSMakeRange(10, 0)));
+  builder.placeholderSearchField.stringValue = [builder _descriptionForPlaceholder:@"{TAB}"];
+  [builder controlTextDidChange:changed];
+  XCTAssertTrue([builder.placeholderTextView.string containsString:@"{TAB}"]);
+  builder.placeholderSearchField.stringValue = NSLocalizedString(@"AUTOTYPE_BUILDER_SPECIAL_KEYS", @"");
+  [builder controlTextDidChange:changed];
+  XCTAssertTrue([builder.placeholderTextView.string containsString:@"{F16}"]);
+  XCTAssertFalse([builder.placeholderTextView.string containsString:@"{Title}"]);
+  builder.placeholderSearchField.stringValue = @"email account";
+  [builder controlTextDidChange:changed];
+  XCTAssertTrue([builder.placeholderTextView.string containsString:@"{S:Account email}"]);
+  XCTAssertFalse([builder.placeholderTextView.string containsString:custom.value]);
+  builder.placeholderSearchField.stringValue = custom.value;
+  [builder controlTextDidChange:changed];
+  XCTAssertEqualObjects(builder.placeholderTextView.string, NSLocalizedString(@"AUTOTYPE_BUILDER_NO_RESULTS", @""));
+  builder.placeholderSearchField.stringValue = @"\t \n";
+  [builder controlTextDidChange:changed];
+  XCTAssertEqualObjects(builder.placeholderTextView.string, completeTable);
+  builder.placeholderSearchField.stringValue = @"Shift";
+  [builder controlTextDidChange:changed];
+  NSRange modifier = [builder.placeholderTextView.string rangeOfString:@"Shift: +"];
+  XCTAssertNotEqual(modifier.location, NSNotFound);
+  if(modifier.location != NSNotFound) {
+    NSString *token = [builder.placeholderTextView.textStorage attribute:NSLinkAttributeName atIndex:modifier.location effectiveRange:NULL];
+    XCTAssertTrue([builder textView:builder.placeholderTextView clickedOnLink:token atIndex:modifier.location]);
+    XCTAssertEqualObjects(builder.sequence, @"{UserName}+{Password}");
+  }
+}
+
+- (void)testBuilderRightClickShowsHelpWithoutInsertingOrEvaluating {
+  KPKAttribute *custom = [[KPKAttribute alloc] initWithKey:@"Account email" value:@"Private field value"];
+  [self.entry addCustomAttribute:custom];
+  MPTestAutotypeBuilder *builder = [[MPTestAutotypeBuilder alloc] init];
+  builder.representedObject = self.entry;
+  builder.sequence = @"Original";
+  [builder view];
+  NSString *password = self.entry.password;
+  NSTextView *table = builder.placeholderTextView;
+  for(NSString *token in @[@"{TAB}", @"{S:Account email}", @"{NEWPASSWORD}", @"{HMACOTP}", @"{CMD:/C/O/}", @"{PASSWORD_ENC}", @"{PASSWORDBOX}", @"{TOTP}", @"+", @"{VKEY 13 E}"]) {
+    NSRange range = [table.string rangeOfString:token];
+    XCTAssertNotEqual(range.location, NSNotFound);
+    if(range.location == NSNotFound) continue;
+    NSMenu *menu = [builder textView:table menu:nil forEvent:nil atIndex:range.location];
+    XCTAssertEqualObjects(menu.title, token);
+    XCTAssertEqual(menu.numberOfItems, 3);
+    NSMenuItem *explanation = menu.itemArray.lastObject;
+    XCTAssertEqualObjects(explanation.title, [builder _descriptionForPlaceholder:token]);
+    XCTAssertNil(explanation.target);
+    XCTAssertEqual(explanation.action, NULL);
+    XCTAssertNotNil(explanation.view);
+    NSTextField *label = (NSTextField *)explanation.view.subviews.firstObject;
+    XCTAssertEqualObjects(label.stringValue, explanation.title);
+    XCTAssertFalse([label.stringValue containsString:custom.value]);
+  }
+  NSRange whitespace = [table.string rangeOfString:@"  "];
+  XCTAssertNil([builder textView:table menu:nil forEvent:nil atIndex:whitespace.location]);
+  XCTAssertNil([builder textView:table menu:nil forEvent:nil atIndex:table.string.length]);
+  XCTAssertNil([builder textView:table menu:nil forEvent:nil atIndex:0]);
+  NSMenu *editorMenu = [[NSMenu alloc] initWithTitle:@"Editor"];
+  XCTAssertEqual([builder textView:builder.sequenceTextView menu:editorMenu forEvent:nil atIndex:0], editorMenu);
+  XCTAssertEqualObjects(builder.sequence, @"Original");
+  XCTAssertEqualObjects(self.entry.password, password);
+}
+
+- (void)testBuilderEveryPlaceholderHasLocalizedHelp {
+  MPTestAutotypeBuilder *builder = [[MPTestAutotypeBuilder alloc] init];
+  [builder view];
+  NSTextStorage *table = builder.placeholderTextView.textStorage;
+  [table enumerateAttribute:NSLinkAttributeName inRange:NSMakeRange(0, table.length) options:0 usingBlock:^(NSString *token, NSRange range, BOOL *stop) {
+    if(!token) return;
+    NSString *description = [builder _descriptionForPlaceholder:token];
+    XCTAssertGreaterThan(description.length, 0, @"%@", token);
+    XCTAssertFalse([description containsString:@"AUTOTYPE_HELP_"], @"%@", token);
+    XCTAssertEqualObjects([table attribute:NSToolTipAttributeName atIndex:range.location effectiveRange:NULL], description);
+  }];
+  NSBundle *bundle = NSBundle.mainBundle;
+  NSURL *englishURL = [bundle URLForResource:@"Localizable" withExtension:@"strings" subdirectory:nil localization:@"en"];
+  NSData *englishData = [NSData dataWithContentsOfURL:englishURL];
+  XCTAssertNotNil(englishData);
+  if(!englishData) return;
+  NSDictionary *english = [NSPropertyListSerialization propertyListWithData:englishData options:NSPropertyListImmutable format:NULL error:NULL];
+  XCTAssertNotNil(english);
+  for(NSString *language in @[@"zh-Hans", @"zh-Hant"]) {
+    NSURL *url = [bundle URLForResource:@"Localizable" withExtension:@"strings" subdirectory:nil localization:language];
+    NSData *data = [NSData dataWithContentsOfURL:url];
+    XCTAssertNotNil(data);
+    if(!data) continue;
+    NSDictionary *localized = [NSPropertyListSerialization propertyListWithData:data options:NSPropertyListImmutable format:NULL error:NULL];
+    XCTAssertNotNil(localized);
+    for(NSString *key in english) {
+      if([key hasPrefix:@"AUTOTYPE_HELP_"]) XCTAssertGreaterThan([localized[key] length], 0, @"%@ %@", language, key);
+    }
+  }
+}
+
+- (void)testBuilderLayout {
+  MPTestAutotypeBuilder *builder = [[MPTestAutotypeBuilder alloc] init];
+  builder.representedObject = self.entry;
+  builder.sequence = @"{UserName}{TAB}{Password}{ENTER}";
+  NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 760, 640) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
+  window.contentViewController = builder;
+  [builder.view layoutSubtreeIfNeeded];
+  XCTAssertEqual(builder.view.frame.size.width, 760);
+  XCTAssertGreaterThan(builder.placeholderTextView.enclosingScrollView.frame.size.height, 300);
+  NSTextView *placeholders = builder.placeholderTextView;
+  NSRange tab = [placeholders.string rangeOfString:@"{TAB}"];
+  NSRange glyphs = [placeholders.layoutManager glyphRangeForCharacterRange:tab actualCharacterRange:NULL];
+  NSRect glyphRect = [placeholders.layoutManager boundingRectForGlyphRange:glyphs inTextContainer:placeholders.textContainer];
+  NSPoint textOrigin = placeholders.textContainerOrigin;
+  NSPoint location = [placeholders convertPoint:NSMakePoint(NSMidX(glyphRect) + textOrigin.x, NSMidY(glyphRect) + textOrigin.y) toView:nil];
+  NSEvent *rightClick = [NSEvent mouseEventWithType:NSEventTypeRightMouseDown location:location modifierFlags:0 timestamp:0 windowNumber:window.windowNumber context:nil eventNumber:0 clickCount:1 pressure:1];
+  NSMenu *help = [placeholders menuForEvent:rightClick];
+  XCTAssertEqualObjects(help.title, @"{TAB}");
+  NSBitmapImageRep *image = [builder.view bitmapImageRepForCachingDisplayInRect:builder.view.bounds];
+  [builder.view cacheDisplayInRect:builder.view.bounds toBitmapImageRep:image];
+  NSData *png = [image representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
+  XCTAssertTrue([png writeToFile:@"/tmp/macpass-autotype-builder.png" atomically:YES]);
+  [placeholders scrollRangeToVisible:NSMakeRange(placeholders.string.length - 1, 0)];
+  XCTAssertGreaterThan(placeholders.enclosingScrollView.contentView.bounds.origin.y, 0);
+  [builder.view cacheDisplayInRect:builder.view.bounds toBitmapImageRep:image];
+  png = [image representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
+  XCTAssertTrue([png writeToFile:@"/tmp/macpass-autotype-builder-bottom.png" atomically:YES]);
+  builder.placeholderSearchField.stringValue = @"url";
+  [builder controlTextDidChange:[NSNotification notificationWithName:NSControlTextDidChangeNotification object:builder.placeholderSearchField]];
+  [builder.view layoutSubtreeIfNeeded];
+  [builder.view cacheDisplayInRect:builder.view.bounds toBitmapImageRep:image];
+  png = [image representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
+  XCTAssertTrue([png writeToFile:@"/tmp/macpass-autotype-builder-search.png" atomically:YES]);
+  [window orderOut:nil];
+}
+
+- (void)testBuilderSavesToTheSelectedEntryOrAssociation {
+  MPTestAutotypeInspector *inspector = [[MPTestAutotypeInspector alloc] init];
+  inspector.representedObject = self.entry;
+  NSButton *entryButton = [[NSButton alloc] init];
+  NSButton *associationButton = [[NSButton alloc] init];
+  inspector.showCustomEntrySequenceAutotypeBuilderButton = entryButton;
+  inspector.showCustomAssociationSequenceAutotypeBuilderButton = associationButton;
+  self.entry.autotype.defaultKeystrokeSequence = @"{UserName}";
+  [inspector showAutotypeBuilder:entryButton];
+  XCTAssertEqualObjects(inspector.builder.sequence, @"{UserName}");
+  inspector.builder.sequenceHandler(@"{UserName}{TAB}{Password}");
+  XCTAssertEqualObjects(self.entry.autotype.defaultKeystrokeSequence, @"{UserName}{TAB}{Password}");
+
+  KPKWindowAssociation *association = [[KPKWindowAssociation alloc] initWithWindowTitle:@"Login" keystrokeSequence:@"{Password}"];
+  [self.entry.autotype addAssociation:association];
+  MPTestAutotypeAssociationTable *table = [[MPTestAutotypeAssociationTable alloc] init];
+  inspector.windowAssociationsTableView = table;
+  [inspector showAutotypeBuilder:associationButton];
+  XCTAssertEqualObjects(inspector.builder.sequence, @"{Password}");
+  inspector.builder.sequenceHandler(@"{Password}{ENTER}");
+  XCTAssertEqualObjects(association.keystrokeSequence, @"{Password}{ENTER}");
+  XCTAssertEqualObjects(self.entry.autotype.defaultKeystrokeSequence, @"{UserName}{TAB}{Password}");
 }
 
 - (void)testCaseInsenstivieKeyPress {

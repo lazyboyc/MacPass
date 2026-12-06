@@ -28,5 +28,6 @@
  Populate the autotype builder with a sequence.
  */
 @property (nonatomic,copy) NSString *sequence;
+@property (nonatomic,copy) void (^sequenceHandler)(NSString *sequence);
 
 @end
