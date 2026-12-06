@@ -304,6 +304,7 @@
   NSString *description = [self _descriptionForPlaceholder:token];
   NSMenu *help = [[NSMenu alloc] initWithTitle:token];
   help.autoenablesItems = NO;
+  help.allowsContextMenuPlugIns = NO;
   NSMenuItem *title = [[NSMenuItem alloc] initWithTitle:token action:NULL keyEquivalent:@""];
   title.enabled = NO;
   [help addItem:title];
@@ -321,7 +322,34 @@
   explanation.view = content;
   explanation.enabled = NO;
   [help addItem:explanation];
+  [help addItem:NSMenuItem.separatorItem];
+  NSMenuItem *copy = [[NSMenuItem alloc] initWithTitle:NSLocalizedString(@"AUTOTYPE_BUILDER_COPY", @"") action:@selector(copyPlaceholder:) keyEquivalent:@""];
+  copy.target = self;
+  copy.representedObject = token;
+  [help addItem:copy];
+  NSMenuItem *insert = [[NSMenuItem alloc] initWithTitle:NSLocalizedString(@"AUTOTYPE_BUILDER_INSERT", @"") action:@selector(insertPlaceholderFromMenu:) keyEquivalent:@""];
+  insert.target = self;
+  insert.representedObject = token;
+  [help addItem:insert];
   return help;
+}
+
+- (NSPasteboard *)_placeholderPasteboard {
+  return NSPasteboard.generalPasteboard;
+}
+
+- (void)copyPlaceholder:(NSMenuItem *)sender {
+  NSString *placeholder = sender.representedObject;
+  if(![placeholder isKindOfClass:NSString.class]) return;
+  NSPasteboard *pasteboard = [self _placeholderPasteboard];
+  [pasteboard clearContents];
+  [pasteboard setString:placeholder forType:NSPasteboardTypeString];
+}
+
+- (void)insertPlaceholderFromMenu:(NSMenuItem *)sender {
+  NSString *placeholder = sender.representedObject;
+  if(![placeholder isKindOfClass:NSString.class]) return;
+  [self insertPlaceholder:placeholder];
 }
 
 - (BOOL)textView:(NSTextView *)textView clickedOnLink:(id)link atIndex:(NSUInteger)charIndex {

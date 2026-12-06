@@ -745,6 +745,8 @@
 "AUTOTYPE_BUILDER_WINDOWS_ONLY" = "需要 Windows 支援，macOS 無法使用";
 "AUTOTYPE_BUILDER_PLUGIN_REQUIRED" = "需要安裝提供此佔位符的外掛";
 "AUTOTYPE_BUILDER_NO_CUSTOM_FIELDS" = "目前項目沒有自訂欄位";
+"AUTOTYPE_BUILDER_COPY" = "複製";
+"AUTOTYPE_BUILDER_INSERT" = "插入";
 "AUTOTYPE_BUILDER_SEARCH" = "搜尋佔位符名稱或功能說明";
 "AUTOTYPE_BUILDER_NO_RESULTS" = "沒有相符的佔位符，請嘗試其他關鍵字。";
 "AUTOTYPE_HELP_TITLE" = "輸入目前項目的標題。";

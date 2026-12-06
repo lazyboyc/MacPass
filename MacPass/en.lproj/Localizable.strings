@@ -918,6 +918,8 @@
 "AUTOTYPE_BUILDER_WINDOWS_ONLY" = "Requires Windows; unavailable on macOS";
 "AUTOTYPE_BUILDER_PLUGIN_REQUIRED" = "Requires a plugin that provides this placeholder";
 "AUTOTYPE_BUILDER_NO_CUSTOM_FIELDS" = "This entry has no custom fields";
+"AUTOTYPE_BUILDER_COPY" = "Copy";
+"AUTOTYPE_BUILDER_INSERT" = "Insert";
 "AUTOTYPE_BUILDER_SEARCH" = "Search placeholders or descriptions";
 "AUTOTYPE_BUILDER_NO_RESULTS" = "No matching placeholders. Try another search.";
 "AUTOTYPE_HELP_TITLE" = "Inserts the current entry’s title.";

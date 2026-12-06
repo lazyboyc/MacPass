@@ -72,6 +72,7 @@
 @property (readonly) NSSearchField *placeholderSearchField;
 - (void)controlTextDidChange:(NSNotification *)notification;
 - (NSString *)_descriptionForPlaceholder:(NSString *)token;
+- (NSPasteboard *)_placeholderPasteboard;
 - (void)insertPlaceholder:(NSString *)placeholder;
 - (void)applySequence:(id)sender;
 - (void)cancel:(id)sender;
@@ -79,9 +80,14 @@
 
 @interface MPTestAutotypeBuilder : MPAutotypeBuilderViewController
 @property (assign) BOOL dismissed;
+@property (strong) NSPasteboard *testPasteboard;
 @end
 
 @implementation MPTestAutotypeBuilder
+- (NSPasteboard *)_placeholderPasteboard {
+  return self.testPasteboard;
+}
+
 - (void)dismissController:(id)sender {
   self.dismissed = YES;
 }
@@ -296,8 +302,9 @@
     if(range.location == NSNotFound) continue;
     NSMenu *menu = [builder textView:table menu:nil forEvent:nil atIndex:range.location];
     XCTAssertEqualObjects(menu.title, token);
-    XCTAssertEqual(menu.numberOfItems, 3);
-    NSMenuItem *explanation = menu.itemArray.lastObject;
+    XCTAssertFalse(menu.allowsContextMenuPlugIns);
+    XCTAssertEqual(menu.numberOfItems, 6);
+    NSMenuItem *explanation = [menu itemAtIndex:2];
     XCTAssertEqualObjects(explanation.title, [builder _descriptionForPlaceholder:token]);
     XCTAssertNil(explanation.target);
     XCTAssertEqual(explanation.action, NULL);
@@ -305,6 +312,15 @@
     NSTextField *label = (NSTextField *)explanation.view.subviews.firstObject;
     XCTAssertEqualObjects(label.stringValue, explanation.title);
     XCTAssertFalse([label.stringValue containsString:custom.value]);
+    NSMenuItem *copy = [menu itemAtIndex:4];
+    NSMenuItem *insert = [menu itemAtIndex:5];
+    XCTAssertEqualObjects(copy.title, NSLocalizedString(@"AUTOTYPE_BUILDER_COPY", @""));
+    XCTAssertEqualObjects(insert.title, NSLocalizedString(@"AUTOTYPE_BUILDER_INSERT", @""));
+    for(NSMenuItem *item in @[copy, insert]) {
+      XCTAssertEqual(item.target, builder);
+      XCTAssertEqualObjects(item.representedObject, token);
+      XCTAssertTrue(item.enabled);
+    }
   }
   NSRange whitespace = [table.string rangeOfString:@"  "];
   XCTAssertNil([builder textView:table menu:nil forEvent:nil atIndex:whitespace.location]);
@@ -314,6 +330,45 @@
   XCTAssertEqual([builder textView:builder.sequenceTextView menu:editorMenu forEvent:nil atIndex:0], editorMenu);
   XCTAssertEqualObjects(builder.sequence, @"Original");
   XCTAssertEqualObjects(self.entry.password, password);
+}
+
+- (void)testBuilderContextMenuCopiesLiteralPlaceholderWithoutEditingSequence {
+  KPKAttribute *custom = [[KPKAttribute alloc] initWithKey:@"Account email" value:@"Private field value"];
+  [self.entry addCustomAttribute:custom];
+  MPTestAutotypeBuilder *builder = [[MPTestAutotypeBuilder alloc] init];
+  builder.representedObject = self.entry;
+  builder.sequence = @"{UserName}{Password}";
+  builder.testPasteboard = [NSPasteboard pasteboardWithUniqueName];
+  [builder view];
+  builder.sequenceTextView.selectedRange = NSMakeRange(10, 10);
+  NSString *password = self.entry.password;
+  for(NSString *token in @[@"{S:Account email}", @"{NEWPASSWORD}", @"{CMD:/C/O/}", @"{HMACOTP}", @"+"]) {
+    NSRange range = [builder.placeholderTextView.string rangeOfString:token];
+    NSMenu *menu = [builder textView:builder.placeholderTextView menu:nil forEvent:nil atIndex:range.location];
+    NSMenuItem *copy = [menu itemAtIndex:4];
+    XCTAssertTrue([NSApp sendAction:copy.action to:copy.target from:copy]);
+    XCTAssertEqualObjects([builder.testPasteboard stringForType:NSPasteboardTypeString], token);
+    XCTAssertEqualObjects(builder.sequence, @"{UserName}{Password}");
+    XCTAssertTrue(NSEqualRanges(builder.sequenceTextView.selectedRange, NSMakeRange(10, 10)));
+    XCTAssertEqualObjects(self.entry.password, password);
+  }
+  [builder.testPasteboard releaseGlobally];
+}
+
+- (void)testBuilderContextMenuInsertsFilteredPlaceholderAtSelection {
+  MPTestAutotypeBuilder *builder = [[MPTestAutotypeBuilder alloc] init];
+  builder.sequence = @"{UserName}{Password}";
+  [builder view];
+  builder.sequenceTextView.selectedRange = NSMakeRange(10, 10);
+  builder.placeholderSearchField.stringValue = @"url:host";
+  [builder controlTextDidChange:[NSNotification notificationWithName:NSControlTextDidChangeNotification object:builder.placeholderSearchField]];
+  NSRange range = [builder.placeholderTextView.string rangeOfString:@"{URL:HOST}"];
+  NSMenu *menu = [builder textView:builder.placeholderTextView menu:nil forEvent:nil atIndex:range.location];
+  NSMenuItem *insert = [menu itemAtIndex:5];
+  XCTAssertTrue([NSApp sendAction:insert.action to:insert.target from:insert]);
+  XCTAssertEqualObjects(builder.sequence, @"{UserName}{URL:HOST}");
+  XCTAssertTrue(NSEqualRanges(builder.sequenceTextView.selectedRange, NSMakeRange(20, 0)));
+  XCTAssertFalse(builder.dismissed);
 }
 
 - (void)testBuilderEveryPlaceholderHasLocalizedHelp {
@@ -365,6 +420,8 @@
   NSEvent *rightClick = [NSEvent mouseEventWithType:NSEventTypeRightMouseDown location:location modifierFlags:0 timestamp:0 windowNumber:window.windowNumber context:nil eventNumber:0 clickCount:1 pressure:1];
   NSMenu *help = [placeholders menuForEvent:rightClick];
   XCTAssertEqualObjects(help.title, @"{TAB}");
+  XCTAssertFalse(help.allowsContextMenuPlugIns);
+  XCTAssertEqual(help.numberOfItems, 6);
   NSBitmapImageRep *image = [builder.view bitmapImageRepForCachingDisplayInRect:builder.view.bounds];
   [builder.view cacheDisplayInRect:builder.view.bounds toBitmapImageRep:image];
   NSData *png = [image representationUsingType:NSBitmapImageFileTypePNG properties:@{}];

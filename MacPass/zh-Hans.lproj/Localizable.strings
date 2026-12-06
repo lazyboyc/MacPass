@@ -790,6 +790,8 @@
 "AUTOTYPE_BUILDER_WINDOWS_ONLY" = "需要 Windows 支持，macOS 不可用";
 "AUTOTYPE_BUILDER_PLUGIN_REQUIRED" = "需要安装提供此占位符的插件";
 "AUTOTYPE_BUILDER_NO_CUSTOM_FIELDS" = "当前条目没有自定义字段";
+"AUTOTYPE_BUILDER_COPY" = "复制";
+"AUTOTYPE_BUILDER_INSERT" = "插入";
 "AUTOTYPE_BUILDER_SEARCH" = "搜索占位符名称或功能说明";
 "AUTOTYPE_BUILDER_NO_RESULTS" = "没有匹配的占位符，请尝试其它关键词。";
 "AUTOTYPE_HELP_TITLE" = "输入当前条目的标题。";
