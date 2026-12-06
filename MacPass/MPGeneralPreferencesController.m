@@ -24,6 +24,10 @@
 #import "MPSettingsHelper.h"
 #import "MPIconHelper.h"
 
+@interface MPGeneralPreferencesController ()
+@property (copy) NSArray<NSButton *> *autotypeSearchFieldButtons;
+@end
+
 @implementation MPGeneralPreferencesController
 
 - (NSString *)nibName {
@@ -50,6 +54,7 @@
   self.closeWindowsToMenuBarButton.title = NSLocalizedString(@"CLOSE_WINDOWS_TO_MENUBAR", @"");
   self.closeWindowsToMenuBarHint.stringValue = NSLocalizedString(@"CLOSE_WINDOWS_TO_MENUBAR_HINT", @"");
   [self.closeWindowsToMenuBarButton bind:NSValueBinding toObject:defaultsController withKeyPath:[MPSettingsHelper defaultControllerPathForKey:kMPSettingsKeyCloseWindowsToMenuBar] options:nil];
+  [self _configureAutotypeSearchFields];
 
   /* Favicon download method menu */
   NSDictionary *faviconDownloadMethodDict = @{ @(MPFaviconDownloadMethodDirect) : NSLocalizedString(@"FAVICON_DOWNLOAD_METHOD_DIRECT", @"Favicon download method: directly download from the host"),
@@ -78,4 +83,64 @@
   }
   [self.fileChangeStrategyPopup bind:NSSelectedTagBinding toObject:defaultsController withKeyPath:[MPSettingsHelper defaultControllerPathForKey:kMPSettingsKeyFileChangeStrategy] options:nil];
 }
+- (void)viewWillAppear {
+  [super viewWillAppear];
+  [self _updateAutotypeSearchFields];
+}
+
+- (void)_configureAutotypeSearchFields {
+  NSTextField *title = [NSTextField labelWithString:NSLocalizedString(@"AUTOTYPE_SEARCH_FIELDS_TITLE", @"")];
+  title.font = [NSFont boldSystemFontOfSize:NSFont.systemFontSize];
+  [self.autotypeSearchFieldsStackView addArrangedSubview:title];
+  NSArray<NSArray *> *fields = @[
+    @[@(MPAutotypeSearchTitle), @"AUTOTYPE_SEARCH_FIELD_TITLE"],
+    @[@(MPAutotypeSearchUsername), @"AUTOTYPE_SEARCH_FIELD_USERNAME"],
+    @[@(MPAutotypeSearchURL), @"AUTOTYPE_SEARCH_FIELD_URL"],
+    @[@(MPAutotypeSearchTags), @"AUTOTYPE_SEARCH_FIELD_TAGS"],
+    @[@(MPAutotypeSearchNotes), @"AUTOTYPE_SEARCH_FIELD_NOTES"],
+    @[@(MPAutotypeSearchGroup), @"AUTOTYPE_SEARCH_FIELD_GROUP"],
+    @[@(MPAutotypeSearchCustomFields), @"AUTOTYPE_SEARCH_FIELD_CUSTOM"],
+    @[@(MPAutotypeSearchPassword), @"AUTOTYPE_SEARCH_FIELD_PASSWORD"]
+  ];
+  NSMutableArray<NSButton *> *buttons = [NSMutableArray array];
+  NSMutableArray<NSArray<NSView *> *> *rows = [NSMutableArray array];
+  NSMutableArray<NSView *> *row;
+  for(NSArray *field in fields) {
+    if(buttons.count % 3 == 0) {
+      row = [NSMutableArray array];
+      [rows addObject:row];
+    }
+    NSButton *button = [NSButton checkboxWithTitle:NSLocalizedString(field[1], @"") target:self action:@selector(_toggleAutotypeSearchField:)];
+    button.tag = [field[0] integerValue];
+    [buttons addObject:button];
+    [row addObject:button];
+  }
+  [row addObject:NSGridCell.emptyContentView];
+  NSGridView *grid = [NSGridView gridViewWithViews:rows];
+  grid.columnSpacing = 24;
+  grid.rowSpacing = 6;
+  [self.autotypeSearchFieldsStackView addArrangedSubview:grid];
+  NSTextField *hint = [NSTextField wrappingLabelWithString:NSLocalizedString(@"AUTOTYPE_SEARCH_FIELDS_HINT", @"")];
+  hint.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
+  hint.textColor = NSColor.secondaryLabelColor;
+  [self.autotypeSearchFieldsStackView addArrangedSubview:hint];
+  [hint.widthAnchor constraintEqualToAnchor:self.autotypeSearchFieldsStackView.widthAnchor].active = YES;
+  self.autotypeSearchFieldButtons = buttons;
+  [self _updateAutotypeSearchFields];
+}
+
+- (void)_updateAutotypeSearchFields {
+  NSUInteger fields = [NSUserDefaults.standardUserDefaults integerForKey:kMPSettingsKeyAutotypeSearchFields];
+  for(NSButton *button in self.autotypeSearchFieldButtons) {
+    button.state = (fields & button.tag) ? NSControlStateValueOn : NSControlStateValueOff;
+  }
+}
+
+- (void)_toggleAutotypeSearchField:(NSButton *)sender {
+  NSUInteger fields = [NSUserDefaults.standardUserDefaults integerForKey:kMPSettingsKeyAutotypeSearchFields];
+  fields = sender.state == NSControlStateValueOn ? (fields | sender.tag) : (fields & ~sender.tag);
+  [NSUserDefaults.standardUserDefaults setInteger:fields forKey:kMPSettingsKeyAutotypeSearchFields];
+  [self _updateAutotypeSearchFields];
+}
+
 @end

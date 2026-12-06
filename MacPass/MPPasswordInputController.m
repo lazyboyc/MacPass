@@ -58,6 +58,8 @@
 @property (assign) BOOL showPassword;
 @property (nonatomic, assign) BOOL enablePassword;
 @property (copy) passwordInputCompletionBlock completionHandler;
+@property (assign) BOOL automaticTouchIDPending;
+@property (assign) BOOL touchIDInProgress;
 
 @end
 
@@ -72,6 +74,8 @@
   if(self) {
     _enablePassword = YES;
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(_selectKeyURL) name:MPDidChangeStoredKeyFilesSettings object:nil];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(_scheduleAutomaticTouchID) name:NSWindowDidBecomeKeyNotification object:nil];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(_scheduleAutomaticTouchID) name:NSApplicationDidBecomeActiveNotification object:NSApp];
   }
   return self;
 }
@@ -127,10 +131,46 @@
 }
 
 - (void)requestPasswordWithMessage:(NSString *)message cancelLabel:(NSString *)cancelLabel completionHandler:(passwordInputCompletionBlock)completionHandler {
+  [self requestPasswordWithMessage:message cancelLabel:cancelLabel preferTouchID:NO completionHandler:completionHandler];
+}
+
+- (void)requestPasswordWithMessage:(NSString *)message cancelLabel:(NSString *)cancelLabel preferTouchID:(BOOL)preferTouchID completionHandler:(passwordInputCompletionBlock)completionHandler {
   self.completionHandler = completionHandler;
   self.message = message;
   self.cancelLabel = cancelLabel;
   [self _reset];
+  self.automaticTouchIDPending = preferTouchID;
+  [self _scheduleAutomaticTouchID];
+}
+
+- (void)viewDidAppear {
+  [super viewDidAppear];
+  [self _scheduleAutomaticTouchID];
+}
+
+- (void)viewWillDisappear {
+  self.automaticTouchIDPending = NO;
+  [super viewWillDisappear];
+}
+
+- (void)_scheduleAutomaticTouchID {
+  if(!self.automaticTouchIDPending) return;
+  __weak MPPasswordInputController *weakSelf = self;
+  dispatch_async(dispatch_get_main_queue(), ^{
+    [weakSelf _tryAutomaticTouchID];
+  });
+}
+
+- (void)_tryAutomaticTouchID {
+  if(!self.automaticTouchIDPending || !self.completionHandler || self.touchIDInProgress || !self.isViewLoaded) return;
+  if(![self _canPresentTouchID]) return;
+  self.automaticTouchIDPending = NO;
+  if([self _touchIdIsUnlockAvailable]) [self unlockWithTouchID:self];
+}
+
+- (BOOL)_canPresentTouchID {
+  NSWindow *window = self.view.window;
+  return window.visible && window.keyWindow && !window.attachedSheet && NSApp.active;
 }
 
 #pragma mark Properties
@@ -152,9 +192,10 @@
 #pragma mark -
 #pragma mark Private
 - (IBAction)_submit:(id)sender {
-  if(!self.completionHandler) {
+  if(!self.completionHandler || self.touchIDInProgress) {
     return;
   }
+  self.automaticTouchIDPending = NO;
   
   /* No password is different than an empty password */
   NSError *error = nil;
@@ -198,33 +239,57 @@
 }
 
 - (bool) _touchIdIsUnlockAvailable {
+  if(![self _touchIDStorageEnabled]) return NO;
   MPDocument *currentDocument = (MPDocument *)self.windowController.document;
   return (nil != currentDocument.encryptedKeyData);
 }
 
+- (BOOL)_touchIDStorageEnabled {
+  return [NSUserDefaults.standardUserDefaults integerForKey:kMPSettingsKeyTouchIdEnabled] != MPTouchIDKeyStorageDisabled;
+}
+
 - (IBAction)unlockWithTouchID:(id)sender {
+  if(!self.completionHandler || self.touchIDInProgress) return;
+  self.automaticTouchIDPending = NO;
+  if(![self _touchIdIsUnlockAvailable]) {
+    [self _focusPasswordInput];
+    return;
+  }
   NSString* documentKey = [self biometricKeyForCurrentDocument];
   if(nil == documentKey) {
     return;
   }
-  NSData* encryptedKey = [MPTouchIdCompositeKeyStore.defaultStore loadEncryptedCompositeKeyForDocumentKey:documentKey];
+  MPDocument *document = self.windowController.document;
+  NSData* encryptedKey = document.encryptedKeyData;
   if(!encryptedKey) {
-    self.touchIdButton.enabled = NO;
+    [self _focusPasswordInput];
     return;
   }
-  NSError *error;
-  KPKCompositeKey* compositeKey = [MPTouchIdCompositeKeyStore.defaultStore compositeKeyForEncryptedKeyData:encryptedKey error:&error];
+  NSError *error = nil;
+  self.touchIDInProgress = YES;
+  self.touchIdButton.enabled = NO;
+  KPKCompositeKey* compositeKey = [self _compositeKeyForTouchIDData:encryptedKey error:&error];
+  self.touchIDInProgress = NO;
   if(!compositeKey) {
-    self.touchIdButton.enabled = NO;
+    [self _focusPasswordInput];
     return;
   }
   bool success = self.completionHandler(compositeKey, NULL, false, &error);
   if(success) {
     return;
   }
-  // TODO: clear encryptedKey if password was wrong? Show user feedback? 
-  self.touchIdButton.enabled = NO;
   [self _showError:error];
+  [self _focusPasswordInput];
+}
+
+- (KPKCompositeKey *)_compositeKeyForTouchIDData:(NSData *)data error:(NSError **)error {
+  return [MPTouchIdCompositeKeyStore.defaultStore compositeKeyForEncryptedKeyData:data error:error];
+}
+
+- (void)_focusPasswordInput {
+  self.enablePassword = YES;
+  self.touchIdButton.enabled = [self _touchIdIsUnlockAvailable];
+  [self.view.window makeFirstResponder:self.passwordTextField];
 }
 
 - (IBAction)touchIdEnabledChanged:(id)sender {

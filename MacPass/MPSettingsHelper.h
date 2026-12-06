@@ -79,6 +79,7 @@ APPKIT_EXTERN NSString *const kMPSettingsKeyAutotypeMatchTitle;                 
 APPKIT_EXTERN NSString *const kMPSettingsKeyAutotypeMatchURL;                           // Autotype lookup includes entry URL
 APPKIT_EXTERN NSString *const kMPSettingsKeyAutotypeMatchHost;                          // Autotype lookup includes host part of entry URL
 APPKIT_EXTERN NSString *const kMPSettingsKeyAutotypeMatchTags;                          // Autotype lookup includes tags for entries
+APPKIT_EXTERN NSString *const kMPSettingsKeyAutotypeSearchFields;
 APPKIT_EXTERN NSString *const kMPSettingsKeyGloablAutotypeAlwaysShowCandidateSelection; // If YES, will always display then candidate selection window befor perfoming an Autotype
 
 /* Search */
@@ -107,6 +108,18 @@ APPKIT_EXTERN NSString *const kMPSettingsKeyFaviconDownloadMethod;
 /* UI */
 APPKIT_EXTERN NSString *const kMPSettingsKeyUseUnifiedToolbar;
 APPKIT_EXTERN NSString *const kMPSettingsKeyAllowScreenshots;
+
+typedef NS_OPTIONS(NSUInteger, MPAutotypeSearchFields) {
+  MPAutotypeSearchTitle = 1 << 0,
+  MPAutotypeSearchUsername = 1 << 1,
+  MPAutotypeSearchURL = 1 << 2,
+  MPAutotypeSearchTags = 1 << 3,
+  MPAutotypeSearchNotes = 1 << 4,
+  MPAutotypeSearchGroup = 1 << 5,
+  MPAutotypeSearchCustomFields = 1 << 6,
+  MPAutotypeSearchPassword = 1 << 7,
+  MPAutotypeSearchDefault = MPAutotypeSearchTitle | MPAutotypeSearchUsername | MPAutotypeSearchURL | MPAutotypeSearchTags
+};
 
 typedef NS_ENUM(NSUInteger, MPFileChangeStrategy) {
   MPFileChangeStrategyAsk,

@@ -26,6 +26,7 @@
 #import "MPConstants.h"
 #import "MPDocument.h"
 #import "MPEntryInspectorViewController.h"
+#import "MPGeneralPreferencesController.h"
 
 #import "MPSettingsHelper.h"
 
@@ -33,6 +34,14 @@
 
 @interface MPAutotypeDaemon (MPTestAutotype)
 - (void)_runAutotypeForUnlockedDocuments:(NSArray<MPDocument *> *)documents withEnvironment:(MPAutotypeEnvironment *)environment;
+@end
+
+@interface MPGeneralPreferencesController (MPTestAutotype)
+@property (readonly) NSArray<NSButton *> *autotypeSearchFieldButtons;
+@end
+
+@interface MPSettingsHelper (MPTestAutotype)
++ (NSDictionary *)_standardDefaults;
 @end
 
 @interface MPAutotypeCandidateSelectionViewController (MPTestAutotype) <NSSearchFieldDelegate>
@@ -113,12 +122,15 @@
 
 @interface MPTestAutotype : XCTestCase
 @property (strong) KPKEntry *entry;
+@property (strong) id originalSearchFields;
 @end
 
 @implementation MPTestAutotype
 
 - (void)setUp {
   [super setUp];
+  self.originalSearchFields = [NSUserDefaults.standardUserDefaults objectForKey:kMPSettingsKeyAutotypeSearchFields];
+  [NSUserDefaults.standardUserDefaults setInteger:MPAutotypeSearchDefault forKey:kMPSettingsKeyAutotypeSearchFields];
   self.entry = [[KPKEntry alloc] init];
   self.entry.title = @"Title";
   self.entry.url = @"www.myurl.com";
@@ -127,6 +139,8 @@
 }
 
 - (void)tearDown {
+  if(self.originalSearchFields) [NSUserDefaults.standardUserDefaults setObject:self.originalSearchFields forKey:kMPSettingsKeyAutotypeSearchFields];
+  else [NSUserDefaults.standardUserDefaults removeObjectForKey:kMPSettingsKeyAutotypeSearchFields];
   self.entry = nil;
   [super tearDown];
 }
@@ -183,6 +197,85 @@
   XCTAssertNotNil(daemon.matchSelectionWindow);
   XCTAssertTrue([controller control:controller.searchField textView:fieldEditor doCommandBySelector:@selector(cancelOperation:)]);
   XCTAssertNil(daemon.matchSelectionWindow);
+}
+
+- (void)testSearchFieldsDefaultsPreserveOriginalScope {
+  XCTAssertEqualObjects([MPSettingsHelper _standardDefaults][kMPSettingsKeyAutotypeSearchFields], @(MPAutotypeSearchDefault));
+  XCTAssertEqual(MPAutotypeSearchDefault & (MPAutotypeSearchPassword | MPAutotypeSearchCustomFields | MPAutotypeSearchNotes | MPAutotypeSearchGroup), 0);
+}
+
+- (void)testSearchFieldsCanBeEnabledIndependentlyAndRefreshLive {
+  KPKGroup *group = [[KPKGroup alloc] init];
+  group.title = @"unique-group";
+  [self.entry addToGroup:group];
+  self.entry.title = @"unique-title";
+  self.entry.username = @"unique-user";
+  self.entry.url = @"https://unique-url.test";
+  self.entry.tags = @[@"unique-tag"];
+  self.entry.notes = @"unique-note";
+  self.entry.password = @"unique-password";
+  [self.entry addCustomAttribute:[[KPKAttribute alloc] initWithKey:@"unique-custom-name" value:@"unique-custom-value" isProtected:YES]];
+  MPAutotypeCandidateSelectionViewController *controller = [[MPAutotypeCandidateSelectionViewController alloc] init];
+  controller.searchable = YES;
+  controller.candidates = @[[[MPAutotypeContext alloc] initWithDefaultSequenceForEntry:self.entry]];
+  [controller view];
+  NSArray<NSArray *> *queries = @[
+    @[@(MPAutotypeSearchTitle), @"  UNIQUE-TITLE \n"],
+    @[@(MPAutotypeSearchUsername), @"unique-user"],
+    @[@(MPAutotypeSearchURL), @"unique-url"],
+    @[@(MPAutotypeSearchTags), @"unique-tag"],
+    @[@(MPAutotypeSearchNotes), @"unique-note"],
+    @[@(MPAutotypeSearchGroup), @"unique-group"],
+    @[@(MPAutotypeSearchCustomFields), @"unique-custom-name"],
+    @[@(MPAutotypeSearchCustomFields), @"unique-custom-value"],
+    @[@(MPAutotypeSearchPassword), @"unique-password"]
+  ];
+  for(NSArray *query in queries) {
+    controller.searchField.stringValue = query[1];
+    for(NSArray *field in queries) {
+      [NSUserDefaults.standardUserDefaults setInteger:[field[0] integerValue] forKey:kMPSettingsKeyAutotypeSearchFields];
+      [NSNotificationCenter.defaultCenter postNotificationName:NSUserDefaultsDidChangeNotification object:NSUserDefaults.standardUserDefaults];
+      [controller controlTextDidChange:[NSNotification notificationWithName:NSControlTextDidChangeNotification object:controller.searchField]];
+      XCTAssertEqual(controller.visibleCandidates.count, [field[0] isEqual:query[0]] ? 1 : 0, @"%@ / %@", query, field);
+    }
+  }
+  controller.searchField.stringValue = @"unique-password";
+  [controller controlTextDidChange:[NSNotification notificationWithName:NSControlTextDidChangeNotification object:controller.searchField]];
+  XCTAssertEqual(controller.visibleCandidates.count, 1);
+  [NSUserDefaults.standardUserDefaults setInteger:MPAutotypeSearchTitle forKey:kMPSettingsKeyAutotypeSearchFields];
+  [NSNotificationCenter.defaultCenter postNotificationName:NSUserDefaultsDidChangeNotification object:NSUserDefaults.standardUserDefaults];
+  XCTAssertEqual(controller.visibleCandidates.count, 0);
+  XCTAssertFalse(controller.selectAutotypeContextButton.enabled);
+  [NSUserDefaults.standardUserDefaults setInteger:0 forKey:kMPSettingsKeyAutotypeSearchFields];
+  controller.searchField.stringValue = @"   ";
+  [controller controlTextDidChange:[NSNotification notificationWithName:NSControlTextDidChangeNotification object:controller.searchField]];
+  XCTAssertEqual(controller.visibleCandidates.count, 1);
+  XCTAssertFalse(controller.selectAutotypeContextButton.enabled);
+  controller.searchField.stringValue = @"unique-title";
+  [controller controlTextDidChange:[NSNotification notificationWithName:NSControlTextDidChangeNotification object:controller.searchField]];
+  XCTAssertEqual(controller.visibleCandidates.count, 0);
+}
+
+- (void)testSearchFieldPreferencesSaveAndReload {
+  [NSUserDefaults.standardUserDefaults setInteger:0 forKey:kMPSettingsKeyAutotypeSearchFields];
+  MPGeneralPreferencesController *preferences = [[MPGeneralPreferencesController alloc] init];
+  [preferences view];
+  XCTAssertEqual(preferences.autotypeSearchFieldButtons.count, 8);
+  NSUInteger enabledFields = 0;
+  for(NSButton *button in preferences.autotypeSearchFieldButtons) {
+    XCTAssertEqual(button.state, NSControlStateValueOff);
+    [button performClick:nil];
+    enabledFields |= button.tag;
+    XCTAssertEqual([NSUserDefaults.standardUserDefaults integerForKey:kMPSettingsKeyAutotypeSearchFields], enabledFields);
+  }
+  MPGeneralPreferencesController *reloaded = [[MPGeneralPreferencesController alloc] init];
+  [reloaded view];
+  for(NSButton *button in reloaded.autotypeSearchFieldButtons) {
+    XCTAssertEqual(button.state, NSControlStateValueOn);
+    [button performClick:nil];
+    enabledFields &= ~button.tag;
+    XCTAssertEqual([NSUserDefaults.standardUserDefaults integerForKey:kMPSettingsKeyAutotypeSearchFields], enabledFields);
+  }
 }
 
 - (void)testBuilderLoadsSequenceAndInsertsAtSelection {

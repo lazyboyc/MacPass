@@ -133,6 +133,17 @@
 "AUTOTYPE_SEARCH_PLACEHOLDER" = "Search titles, usernames, URLs, or tags";
 "AUTOTYPE_SEARCH_NO_RESULTS" = "No entries match your search.";
 "AUTOTYPE_SEARCH_NO_ENTRIES" = "No entries with Auto-Type are available.";
+"AUTOTYPE_SEARCH_CONFIGURED_PLACEHOLDER" = "Search entries using configured fields";
+"AUTOTYPE_SEARCH_FIELDS_TITLE" = "Auto-Type Search Window: Search Fields";
+"AUTOTYPE_SEARCH_FIELDS_HINT" = "Only affects manual searches in the global Auto-Type window, not window matching or the main database search. Custom fields include names and values (including protected values). Password searches are off by default. With no fields selected, only an empty search lists entries.";
+"AUTOTYPE_SEARCH_FIELD_TITLE" = "Title";
+"AUTOTYPE_SEARCH_FIELD_USERNAME" = "Username";
+"AUTOTYPE_SEARCH_FIELD_URL" = "URL";
+"AUTOTYPE_SEARCH_FIELD_TAGS" = "Tags";
+"AUTOTYPE_SEARCH_FIELD_NOTES" = "Notes";
+"AUTOTYPE_SEARCH_FIELD_GROUP" = "Group Name";
+"AUTOTYPE_SEARCH_FIELD_CUSTOM" = "Custom Fields";
+"AUTOTYPE_SEARCH_FIELD_PASSWORD" = "Password";
 
 /* Title for autotype feedback on missing permissions */
 "AUTOTYPE_NOTIFICATION_PERMISSIONS_MISSING_TITLE" = "Missing permissions";

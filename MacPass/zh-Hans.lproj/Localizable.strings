@@ -99,6 +99,17 @@
 "AUTOTYPE_SEARCH_NO_MATCH" = "没有找到与目标窗口匹配的条目。";
 "AUTOTYPE_SEARCH_PLACEHOLDER" = "搜索标题、用户名、网址或标签";
 "AUTOTYPE_SEARCH_NO_RESULTS" = "没有符合搜索条件的条目。";
+"AUTOTYPE_SEARCH_CONFIGURED_PLACEHOLDER" = "按配置的字段搜索条目";
+"AUTOTYPE_SEARCH_FIELDS_TITLE" = "自动输入搜索小窗：可搜索字段";
+"AUTOTYPE_SEARCH_FIELDS_HINT" = "仅影响全局自动输入小窗的手动搜索，不影响窗口匹配或主窗口搜索。自定义字段包含字段名及值（含受保护的值）；密码搜索默认关闭。不勾选任何字段时，只有空搜索会列出条目。";
+"AUTOTYPE_SEARCH_FIELD_TITLE" = "标题";
+"AUTOTYPE_SEARCH_FIELD_USERNAME" = "用户名";
+"AUTOTYPE_SEARCH_FIELD_URL" = "网址（URL）";
+"AUTOTYPE_SEARCH_FIELD_TAGS" = "标签";
+"AUTOTYPE_SEARCH_FIELD_NOTES" = "备注";
+"AUTOTYPE_SEARCH_FIELD_GROUP" = "分组名称";
+"AUTOTYPE_SEARCH_FIELD_CUSTOM" = "自定义字段";
+"AUTOTYPE_SEARCH_FIELD_PASSWORD" = "密码";
 "AUTOTYPE_SEARCH_NO_ENTRIES" = "没有可自动键入的条目。";
 
 /* Title for autotype feedback on missing permissions */

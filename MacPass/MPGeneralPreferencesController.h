@@ -30,6 +30,7 @@
 @property (strong) IBOutlet NSButton *enableAutosaveCheckButton;
 @property (strong) IBOutlet NSButton *closeWindowsToMenuBarButton;
 @property (strong) IBOutlet NSTextField *closeWindowsToMenuBarHint;
+@property (strong) IBOutlet NSStackView *autotypeSearchFieldsStackView;
 @property (strong) IBOutlet NSPopUpButton *fileChangeStrategyPopup;
 @property (strong) IBOutlet NSPopUpButton *faviconDownloadMethodPopup;
 

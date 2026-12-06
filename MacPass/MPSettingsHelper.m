@@ -68,6 +68,7 @@ NSString *const kMPSettingsKeyAutotypeMatchTitle                                
 NSString *const kMPSettingsKeyAutotypeMatchURL                                  = @"AutotypeMatchURL";
 NSString *const kMPSettingsKeyAutotypeMatchHost                                 = @"AutotypeMatchHost";
 NSString *const kMPSettingsKeyAutotypeMatchTags                                 = @"AutotypeMatchTags";
+NSString *const kMPSettingsKeyAutotypeSearchFields                              = @"AutotypeSearchFields";
 NSString *const kMPSettingsKeyGloablAutotypeAlwaysShowCandidateSelection        = @"GloablAutotypeAlwaysShowCandidateSelection";
 
 NSString *const kMPSettingsKeyTouchIdEnabled                                    = @"EnableSubsequentUnlocksWithTouchID";
@@ -168,6 +169,7 @@ NSString *const kMPDepricatedSettingsKeyEntryTouchIdDatabaseEncryptedKeyFormat  
       kMPSettingsKeyAutotypeMatchURL: @NO,
       kMPSettingsKeyAutotypeMatchHost: @NO,
       kMPSettingsKeyAutotypeMatchTags: @NO,
+      kMPSettingsKeyAutotypeSearchFields: @(MPAutotypeSearchDefault),
       kMPSettingsKeyEnableQuicklookPreview: @NO,
       kMPSettingsKeyCopyGeneratedPasswordToClipboard: @NO,
       kMPSettingsKeyDefaultPasswordLength: @12,

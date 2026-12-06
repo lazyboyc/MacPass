@@ -24,6 +24,7 @@
 #import "MPAutotypeDaemon.h"
 #import "MPAutotypeEnvironment.h"
 #import "MPDocument.h"
+#import "MPSettingsHelper.h"
 #import "MPExtendedTableCellView.h"
 
 #import "KPKNode+IconImage.h"
@@ -39,6 +40,7 @@
 @property (strong) NSSearchField *searchField;
 @property (strong) NSTextField *emptyResultsLabel;
 @property (copy) NSArray<MPAutotypeContext *> *visibleCandidates;
+@property (assign) MPAutotypeSearchFields searchFields;
 @end
 
 @implementation MPAutotypeCandidateSelectionViewController
@@ -97,7 +99,7 @@
 
   self.searchField = [[NSSearchField alloc] initWithFrame:NSZeroRect];
   self.searchField.translatesAutoresizingMaskIntoConstraints = NO;
-  self.searchField.placeholderString = NSLocalizedString(@"AUTOTYPE_SEARCH_PLACEHOLDER", "Fields that can be searched in the autotype window.");
+  self.searchField.placeholderString = NSLocalizedString(@"AUTOTYPE_SEARCH_CONFIGURED_PLACEHOLDER", @"");
   self.searchField.accessibilityLabel = self.searchField.placeholderString;
   self.searchField.delegate = self;
   [self.headerStackView addArrangedSubview:self.searchField];
@@ -120,6 +122,12 @@
   [self _updateSearchResults];
 
   [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(_databaseDidLock:) name:MPDocumentDidLockDatabaseNotification object:nil];
+  [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(_searchSettingsDidChange:) name:NSUserDefaultsDidChangeNotification object:NSUserDefaults.standardUserDefaults];
+}
+
+- (void)_searchSettingsDidChange:(NSNotification *)notification {
+  MPAutotypeSearchFields fields = [NSUserDefaults.standardUserDefaults integerForKey:kMPSettingsKeyAutotypeSearchFields];
+  if(fields != self.searchFields) [self _updateSearchResults];
 }
 
 - (void)_databaseDidLock:(NSNotification *)notification {
@@ -127,14 +135,26 @@
 }
 
 - (void)_updateSearchResults {
+  self.searchFields = [NSUserDefaults.standardUserDefaults integerForKey:kMPSettingsKeyAutotypeSearchFields];
   NSString *query = [self.searchField.stringValue stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
   if(query.length == 0) {
     self.visibleCandidates = self.candidates;
   } else {
     self.visibleCandidates = [self.candidates filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(MPAutotypeContext *context, NSDictionary *bindings) {
       KPKEntry *entry = context.entry;
-      return [entry.title localizedStandardContainsString:query] || [entry.username localizedStandardContainsString:query] ||
-             [entry.url localizedStandardContainsString:query] || [[entry.tags componentsJoinedByString:@" "] localizedStandardContainsString:query];
+      if((self.searchFields & MPAutotypeSearchTitle) && [entry.title localizedStandardContainsString:query]) return YES;
+      if((self.searchFields & MPAutotypeSearchUsername) && [entry.username localizedStandardContainsString:query]) return YES;
+      if((self.searchFields & MPAutotypeSearchURL) && [entry.url localizedStandardContainsString:query]) return YES;
+      if((self.searchFields & MPAutotypeSearchTags) && [[entry.tags componentsJoinedByString:@" "] localizedStandardContainsString:query]) return YES;
+      if((self.searchFields & MPAutotypeSearchNotes) && [entry.notes localizedStandardContainsString:query]) return YES;
+      if((self.searchFields & MPAutotypeSearchGroup) && [entry.parent.title localizedStandardContainsString:query]) return YES;
+      if((self.searchFields & MPAutotypeSearchPassword) && [entry.password localizedStandardContainsString:query]) return YES;
+      if(self.searchFields & MPAutotypeSearchCustomFields) {
+        for(KPKAttribute *attribute in entry.customAttributes) {
+          if([attribute.key localizedStandardContainsString:query] || [attribute.value localizedStandardContainsString:query]) return YES;
+        }
+      }
+      return NO;
     }]];
   }
 

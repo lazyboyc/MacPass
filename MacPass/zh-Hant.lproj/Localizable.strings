@@ -99,6 +99,17 @@
 "AUTOTYPE_SEARCH_NO_MATCH" = "沒有找到與目標視窗相符的項目。";
 "AUTOTYPE_SEARCH_PLACEHOLDER" = "搜尋標題、使用者名稱、網址或標籤";
 "AUTOTYPE_SEARCH_NO_RESULTS" = "沒有符合搜尋條件的項目。";
+"AUTOTYPE_SEARCH_CONFIGURED_PLACEHOLDER" = "依設定的欄位搜尋項目";
+"AUTOTYPE_SEARCH_FIELDS_TITLE" = "自動輸入搜尋小窗：可搜尋欄位";
+"AUTOTYPE_SEARCH_FIELDS_HINT" = "僅影響全域自動輸入小窗的手動搜尋，不影響視窗比對或主視窗搜尋。自訂欄位包含欄位名稱及值（含受保護的值）；密碼搜尋預設關閉。未勾選任何欄位時，只有空白搜尋會列出項目。";
+"AUTOTYPE_SEARCH_FIELD_TITLE" = "標題";
+"AUTOTYPE_SEARCH_FIELD_USERNAME" = "使用者名稱";
+"AUTOTYPE_SEARCH_FIELD_URL" = "網址（URL）";
+"AUTOTYPE_SEARCH_FIELD_TAGS" = "標籤";
+"AUTOTYPE_SEARCH_FIELD_NOTES" = "備註";
+"AUTOTYPE_SEARCH_FIELD_GROUP" = "群組名稱";
+"AUTOTYPE_SEARCH_FIELD_CUSTOM" = "自訂欄位";
+"AUTOTYPE_SEARCH_FIELD_PASSWORD" = "密碼";
 "AUTOTYPE_SEARCH_NO_ENTRIES" = "沒有可自動輸入的項目。";
 
 /* Title for autotype feedback on missing permissions */

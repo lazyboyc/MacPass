@@ -191,7 +191,7 @@ typedef void (^MPPasswordChangedBlock)(BOOL didChangePassword);
 
 #pragma mark MPDocument notifications
 - (void)_didRevertDocument:(NSNotification *)notification {
-  [self showPasswordInput];
+  [self _showPasswordInputWithMessage:nil preferTouchID:NO];
 }
 
 - (void)_didAddEntry:(NSNotification *)notification {
@@ -203,7 +203,7 @@ typedef void (^MPPasswordChangedBlock)(BOOL didChangePassword);
 }
 
 - (void)_didLockDatabase:(NSNotification *)notification {
-  [self showPasswordInput];
+  [self _showPasswordInputWithMessage:nil preferTouchID:NO];
 }
 
 - (void)_didUnlockDatabase:(NSNotification *)notification {  
@@ -352,11 +352,15 @@ typedef void (^MPPasswordChangedBlock)(BOOL didChangePassword);
   [self showPasswordInputWithMessage:nil];
 }
 - (void)showPasswordInputWithMessage:(NSString *)message {
+  [self _showPasswordInputWithMessage:message preferTouchID:YES];
+}
+
+- (void)_showPasswordInputWithMessage:(NSString *)message preferTouchID:(BOOL)preferTouchID {
   if(!self.passwordInputController) {
     self.passwordInputController = [[MPPasswordInputController alloc] init];
   }
   self.contentViewController = self.passwordInputController;
-  [self.passwordInputController requestPasswordWithMessage:message cancelLabel:nil completionHandler:^BOOL(KPKCompositeKey* compositeKey, NSURL* keyURL, BOOL didCancel, NSError *__autoreleasing *error) {
+  [self.passwordInputController requestPasswordWithMessage:message cancelLabel:nil preferTouchID:preferTouchID completionHandler:^BOOL(KPKCompositeKey* compositeKey, NSURL* keyURL, BOOL didCancel, NSError *__autoreleasing *error) {
     if(didCancel) {
       return NO;
     }
