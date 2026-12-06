@@ -19,6 +19,7 @@ MacPass.xcodeproj/xcshareddata/xcbaselines
 Carthage
 /tools/bin/
 /tools/downloads/
+/tools/LocalSigning.xcconfig
 .DS_store
 Docs/Acknowlegements/*.aux
 Docs/Acknowlegements/*.fdb_latexmk

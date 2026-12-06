@@ -1,4 +1,3 @@
-// Debug builds use their own identifier and an ad-hoc signature.
 PRODUCT_BUNDLE_IDENTIFIER = com.hicknhacksoftware.$(PRODUCT_NAME:rfc1034identifier).localdebug
 CODE_SIGN_IDENTITY = -
 CODE_SIGN_ENTITLEMENTS =
@@ -6,3 +5,5 @@ DEVELOPMENT_TEAM =
 DEBUG_INFORMATION_FORMAT = dwarf-with-dsym
 ENABLE_HARDENED_RUNTIME = NO
 ENABLE_USER_SCRIPT_SANDBOXING = NO
+
+#include? "LocalSigning.xcconfig"

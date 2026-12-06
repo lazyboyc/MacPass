@@ -15,6 +15,21 @@
 
 Debug 应用位于 `build/DerivedData/Build/Products/Debug/MacPass.app`，构建和测试日志位于 `build/logs/`。Carthage 还会使用 macOS 的用户缓存目录。Debug 版采用 ad-hoc 签名和单独的 Bundle ID `com.hicknhacksoftware.MacPass.localdebug`，有自己的偏好设置和权限记录。
 
+## 使用自己的开发证书
+
+默认的 ad-hoc 签名没有 Touch ID 密钥存储所需的钥匙串权限。若要使用 Touch ID，在 Xcode 中配置好 Apple Development 证书及其私钥，再创建本机专用的 `tools/LocalSigning.xcconfig`：
+
+```xcconfig
+CODE_SIGN_IDENTITY = Apple Development
+CODE_SIGN_STYLE = Automatic
+CODE_SIGN_ENTITLEMENTS = $(SRCROOT)/MacPass/MacPass.entitlements
+DEVELOPMENT_TEAM = YOUR_TEAM_ID
+```
+
+将 `YOUR_TEAM_ID` 替换为证书所属的团队标识，然后运行 `./tools/macpass build`。该文件已加入 Git 忽略规则，不提交个人团队配置；`LocalDebug.xcconfig` 会在文件存在时自动加载它。需要更新描述文件时，可运行 `./tools/macpass build -allowProvisioningUpdates`，由 Xcode 使用已配置的开发者账户管理签名。
+
+开发签名版仍使用相同的 Debug Bundle ID。重新启动后选择“持久保存密钥”，使用主密码（及所需密钥文件）成功解锁一次，之后点击指纹按钮进行 Touch ID 验证。更换签名后，系统可能要求重新授予钥匙串、辅助功能或屏幕录制访问权限。仅验证签名通过不能确认实际指纹解锁成功，仍需在本机完成一次保存、关闭和重新打开密码库的验证。
+
 ## 调试全局自动键入
 
 自动输入变量、按键、命令及 macOS 差异详见 [KeePass 自动输入兼容性](AUTOTYPE.md)。
